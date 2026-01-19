@@ -160,11 +160,11 @@
     </div>
 
     <!-- Create Restaurant Modal -->
-    <div id="createModal" class="modal-overlay" style="display: none;">
-        <div class="modal-container" style="max-width: 800px;">
+    <div class="modal-overlay" id="createModal">
+        <div class="modal" style="max-width: 800px;">
             <div class="modal-header">
-                <h2 class="modal-title">Create New Restaurant</h2>
-                <button type="button" onclick="closeCreateModal()" class="modal-close">
+                <h3 class="modal-title">Create New Restaurant</h3>
+                <button type="button" class="modal-close" onclick="closeCreateModal()">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
@@ -173,9 +173,13 @@
 
             <form id="createRestaurantForm">
                 <div class="modal-body">
-                    <div class="form-section">
-                        <h3 class="form-section-title">Restaurant Information</h3>
-                        <div class="form-grid">
+                    <div style="margin-bottom: 1.5rem;">
+                        <h4
+                            style="font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem;">
+                            Restaurant Information</h4>
+
+                        <!-- Row 1: Name, Email, Phone -->
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem;">
                             <div class="form-group">
                                 <label class="form-label">Restaurant Name *</label>
                                 <input type="text" name="name" required class="form-input">
@@ -188,6 +192,10 @@
                                 <label class="form-label">Phone *</label>
                                 <input type="tel" name="phone" required class="form-input">
                             </div>
+                        </div>
+
+                        <!-- Row 2: City, Country, Postal Code -->
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem;">
                             <div class="form-group">
                                 <label class="form-label">City *</label>
                                 <input type="text" name="city" required class="form-input">
@@ -202,20 +210,75 @@
                             </div>
                         </div>
 
-                        <div class="form-group">
+                        <!-- Row 3: Address (full width) -->
+                        <div class="form-group" style="margin-bottom: 1rem;">
                             <label class="form-label">Address *</label>
                             <textarea name="address" required rows="2" class="form-input"></textarea>
                         </div>
 
-                        <div class="form-group">
+                        <!-- Row 4: Description (full width) -->
+                        <div class="form-group" style="margin-bottom: 1rem;">
                             <label class="form-label">Description</label>
                             <textarea name="description" rows="3" class="form-input"></textarea>
                         </div>
+
+                        <!-- Row 5: Logo and Cover Image (2 columns) -->
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                            <!-- Logo Upload -->
+                            <div class="form-group">
+                                <label class="form-label">Logo</label>
+                                <div class="image-upload-box" id="logoUploadBox"
+                                    onclick="document.getElementById('logoInput').click()">
+                                    <input type="file" id="logoInput" name="logo" accept="image/*"
+                                        style="display: none;"
+                                        onchange="previewImage(this, 'logoPreview', 'logoUploadBox')">
+                                    <div id="logoPreview" class="image-preview">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                            style="width: 48px; height: 48px; color: var(--muted-foreground);">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        </svg>
+                                        <p
+                                            style="margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted-foreground);">
+                                            Click to upload logo</p>
+                                        <p
+                                            style="font-size: 0.75rem; color: var(--muted-foreground); margin-top: 0.25rem;">
+                                            Square (200x200px min)</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Cover Image Upload -->
+                            <div class="form-group">
+                                <label class="form-label">Cover Image</label>
+                                <div class="image-upload-box" id="coverUploadBox"
+                                    onclick="document.getElementById('coverInput').click()">
+                                    <input type="file" id="coverInput" name="cover_image" accept="image/*"
+                                        style="display: none;"
+                                        onchange="previewImage(this, 'coverPreview', 'coverUploadBox')">
+                                    <div id="coverPreview" class="image-preview">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                            style="width: 48px; height: 48px; color: var(--muted-foreground);">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        </svg>
+                                        <p
+                                            style="margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted-foreground);">
+                                            Click to upload cover</p>
+                                        <p
+                                            style="font-size: 0.75rem; color: var(--muted-foreground); margin-top: 0.25rem;">
+                                            16:9 ratio (1200x675px min)</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="form-section">
-                        <h3 class="form-section-title">Owner Account</h3>
-                        <div class="form-grid">
+                    <div>
+                        <h4
+                            style="font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem;">
+                            Owner Account</h4>
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;">
                             <div class="form-group">
                                 <label class="form-label">Owner Name *</label>
                                 <input type="text" name="owner_name" required class="form-input">
@@ -224,16 +287,18 @@
                                 <label class="form-label">Owner Email *</label>
                                 <input type="email" name="owner_email" required class="form-input">
                             </div>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Password (leave blank for auto-generated)</label>
-                            <input type="password" name="owner_password" class="form-input">
+                            <div class="form-group">
+                                <label class="form-label">Password <span
+                                        style="color: var(--muted-foreground); font-weight: 400;">(optional)</span></label>
+                                <input type="password" name="owner_password" class="form-input"
+                                    placeholder="Auto-generated if empty">
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" onclick="closeCreateModal()" class="btn btn-secondary">
+                    <button type="button" class="btn btn-secondary" onclick="closeCreateModal()">
                         Cancel
                     </button>
                     <button type="submit" class="btn btn-primary">
@@ -244,64 +309,157 @@
         </div>
     </div>
 
+    <style>
+        .image-upload-box {
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: var(--muted);
+            min-height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .image-upload-box:hover {
+            border-color: var(--primary);
+            background: var(--accent);
+        }
+
+        .image-upload-box.has-image {
+            padding: 0;
+            border-style: solid;
+            background: transparent;
+        }
+
+        .image-preview {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .image-preview img {
+            max-width: 100%;
+            max-height: 180px;
+            object-fit: contain;
+            border-radius: 6px;
+        }
+
+        .image-upload-box.has-image .image-preview {
+            position: relative;
+            width: 100%;
+        }
+
+        .image-upload-box.has-image .image-preview img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+    </style>
+
     <script>
+        function previewImage(input, previewId, boxId) {
+            const preview = document.getElementById(previewId);
+            const box = document.getElementById(boxId);
+
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+
+                reader.onload = function(e) {
+                    preview.innerHTML = '<img src="' + e.target.result + '" alt="Preview">';
+                    box.classList.add('has-image');
+                };
+
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
         function openCreateModal() {
-            document.getElementById('createModal').style.display = 'flex';
+            openModal('createModal');
         }
 
         function closeCreateModal() {
-            document.getElementById('createModal').style.display = 'none';
-            document.getElementById('createRestaurantForm').reset();
+            closeModal('createModal');
+            const form = document.getElementById('createRestaurantForm');
+            form.reset();
+
+            // Reset image previews
+            document.getElementById('logoPreview').innerHTML = `
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 48px; height: 48px; color: var(--muted-foreground);">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <p style="margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted-foreground);">Click to upload logo</p>
+                <p style="font-size: 0.75rem; color: var(--muted-foreground); margin-top: 0.25rem;">Square (200x200px min)</p>
+            `;
+            document.getElementById('coverPreview').innerHTML = `
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 48px; height: 48px; color: var(--muted-foreground);">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <p style="margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted-foreground);">Click to upload cover</p>
+                <p style="font-size: 0.75rem; color: var(--muted-foreground); margin-top: 0.25rem;">16:9 ratio (1200x675px min)</p>
+            `;
+            document.getElementById('logoUploadBox').classList.remove('has-image');
+            document.getElementById('coverUploadBox').classList.remove('has-image');
         }
 
         function viewRestaurant(id) {
             window.location.href = `/restaurant/switch/${id}`;
         }
 
-        // Form submission
-        document.getElementById('createRestaurantForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
+        // Wait for DOM to be ready
+        document.addEventListener('DOMContentLoaded', function() {
+            // Form submission
+            const form = document.getElementById('createRestaurantForm');
+            if (form) {
+                form.addEventListener('submit', async function(e) {
+                    e.preventDefault();
 
-            const submitBtn = e.target.querySelector('button[type="submit"]');
-            const originalText = submitBtn.innerHTML;
-            submitBtn.disabled = true;
-            submitBtn.innerHTML = 'Creating...';
+                    const submitBtn = e.target.querySelector('button[type="submit"]');
+                    const originalText = submitBtn.innerHTML;
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = 'Creating...';
 
-            const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData);
+                    const formData = new FormData(e.target);
 
-            try {
-                const response = await fetch('/api/restaurants', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
-                            'content') || ''
-                    },
-                    credentials: 'same-origin',
-                    body: JSON.stringify(data)
+                    try {
+                        const response = await fetch('/api/restaurants', {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'X-CSRF-TOKEN': document.querySelector(
+                                    'meta[name="csrf-token"]')?.getAttribute(
+                                    'content') || ''
+                            },
+                            credentials: 'same-origin',
+                            body: formData
+                        });
+
+                        const result = await response.json();
+
+                        if (response.ok) {
+                            // Redirect to refresh the page with new restaurant
+                            window.location.href = '{{ route('restaurant.index') }}';
+                        } else {
+                            // Show error message
+                            const errors = result.errors || {};
+                            const errorMessages = Object.values(errors).flat().join('\n') || result
+                                .message ||
+                                'Failed to create restaurant';
+                            alert('Error:\n' + errorMessages);
+                        }
+                    } catch (error) {
+                        console.error('Error creating restaurant:', error);
+                        alert('Error: Failed to create restaurant. Please try again.');
+                    } finally {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = originalText;
+                    }
                 });
-
-                const result = await response.json();
-
-                if (response.ok) {
-                    // Redirect to refresh the page with new restaurant
-                    window.location.href = '{{ route('restaurant.index') }}';
-                } else {
-                    // Show error message
-                    const errors = result.errors || {};
-                    const errorMessages = Object.values(errors).flat().join('\n') || result.message ||
-                        'Failed to create restaurant';
-                    alert('Error:\n' + errorMessages);
-                }
-            } catch (error) {
-                console.error('Error creating restaurant:', error);
-                alert('Error: Failed to create restaurant. Please try again.');
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = originalText;
             }
         });
     </script>

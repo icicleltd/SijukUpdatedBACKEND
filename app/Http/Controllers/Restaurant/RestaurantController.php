@@ -68,6 +68,8 @@ class RestaurantController extends Controller
             'longitude' => 'nullable|numeric',
             'opening_time' => 'nullable|date_format:H:i',
             'closing_time' => 'nullable|date_format:H:i',
+            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+            'cover_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:5120',
             'owner_email' => 'required|email|unique:users,email',
             'owner_name' => 'required|string|max:255',
             'owner_password' => 'nullable|string|min:8',
@@ -75,6 +77,18 @@ class RestaurantController extends Controller
 
         DB::beginTransaction();
         try {
+            // Handle file uploads
+            $logoPath = null;
+            $coverImagePath = null;
+
+            if ($request->hasFile('logo')) {
+                $logoPath = $request->file('logo')->store('restaurants/logos', 'public');
+            }
+
+            if ($request->hasFile('cover_image')) {
+                $coverImagePath = $request->file('cover_image')->store('restaurants/covers', 'public');
+            }
+
             // Create owner account
             $owner = User::create([
                 'name' => $validated['owner_name'],
@@ -100,6 +114,8 @@ class RestaurantController extends Controller
                 'description' => $validated['description'] ?? null,
                 'latitude' => $validated['latitude'] ?? null,
                 'longitude' => $validated['longitude'] ?? null,
+                'logo' => $logoPath,
+                'cover_image' => $coverImagePath,
                 'opening_time' => $validated['opening_time'] ?? null,
                 'closing_time' => $validated['closing_time'] ?? null,
                 'owner_id' => $owner->id,

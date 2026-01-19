@@ -84,19 +84,17 @@
                                 <td>
                                     <div style="display: flex; align-items: center; gap: 0.75rem;">
                                         @if ($restaurant->logo)
-                                            <img src="{{ $restaurant->logo }}" alt="{{ $restaurant->name }}"
-                                                style="width: 40px; height: 40px; border-radius: var(--radius-md); object-fit: cover;">
+                                            <img src="{{ asset('storage/' . $restaurant->logo) }}"
+                                                alt="{{ $restaurant->name }}"
+                                                style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border);">
                                         @else
                                             <div
-                                                style="width: 40px; height: 40px; border-radius: var(--radius-md); background: linear-gradient(135deg, var(--primary), var(--primary-dark)); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600;">
+                                                style="width: 40px; height: 40px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; color: var(--primary-foreground); font-weight: 600; font-size: 0.875rem; border: 2px solid var(--border);">
                                                 {{ strtoupper(substr($restaurant->name, 0, 2)) }}
                                             </div>
                                         @endif
                                         <div>
                                             <div style="font-weight: 500;">{{ $restaurant->name }}</div>
-                                            <div style="font-size: 0.875rem; color: var(--text-secondary);">
-                                                {{ Str::limit($restaurant->description, 40) ?: 'No description' }}
-                                            </div>
                                         </div>
                                     </div>
                                 </td>
@@ -124,16 +122,9 @@
                                     </span>
                                 </td>
                                 <td style="text-align: right;">
-                                    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
-                                        <a href="{{ route('restaurant.switch', $restaurant->id) }}"
-                                            class="btn btn-sm btn-primary">
-                                            Open
-                                        </a>
-                                        <button onclick="viewRestaurant({{ $restaurant->id }})"
-                                            class="btn btn-sm btn-secondary">
-                                            Details
-                                        </button>
-                                    </div>
+                                    <button onclick="viewRestaurant({{ $restaurant->id }})" class="btn btn-sm btn-primary">
+                                        Open
+                                    </button>
                                 </td>
                             </tr>
                         @endforeach

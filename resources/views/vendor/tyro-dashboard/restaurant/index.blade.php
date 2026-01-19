@@ -175,7 +175,9 @@
                 </button>
             </div>
 
-            <form id="createRestaurantForm">
+            <form id="createRestaurantForm" action="{{ route('restaurant.store') }}" method="POST"
+                enctype="multipart/form-data">
+                @csrf
                 <div class="modal-body">
                     <div style="margin-bottom: 1.5rem;">
                         <h4
@@ -496,55 +498,6 @@
                 // Sync editor content to hidden textarea
                 window.descriptionQuill.on('text-change', function() {
                     descriptionTextarea.value = window.descriptionQuill.root.innerHTML;
-                });
-            }
-
-            // Form submission
-            const form = document.getElementById('createRestaurantForm');
-            if (form) {
-                form.addEventListener('submit', async function(e) {
-                    e.preventDefault();
-
-                    const submitBtn = e.target.querySelector('button[type="submit"]');
-                    const originalText = submitBtn.innerHTML;
-                    submitBtn.disabled = true;
-                    submitBtn.innerHTML = 'Creating...';
-
-                    const formData = new FormData(e.target);
-
-                    try {
-                        const response = await fetch('/api/restaurants', {
-                            method: 'POST',
-                            headers: {
-                                'Accept': 'application/json',
-                                'X-Requested-With': 'XMLHttpRequest',
-                                'X-CSRF-TOKEN': document.querySelector(
-                                        'meta[name="csrf-token"]')?.getAttribute('content') ||
-                                    ''
-                            },
-                            credentials: 'same-origin',
-                            body: formData
-                        });
-
-                        const result = await response.json();
-
-                        if (response.ok) {
-                            // Redirect to refresh the page with new restaurant
-                            window.location.href = '{{ route('restaurant.index') }}';
-                        } else {
-                            // Show error message
-                            const errors = result.errors || {};
-                            const errorMessages = Object.values(errors).flat().join('\n') || result
-                                .message || 'Failed to create restaurant';
-                            alert('Error:\n' + errorMessages);
-                        }
-                    } catch (error) {
-                        console.error('Error creating restaurant:', error);
-                        alert('Error: Failed to create restaurant. Please try again.');
-                    } finally {
-                        submitBtn.disabled = false;
-                        submitBtn.innerHTML = originalText;
-                    }
                 });
             }
         });

@@ -56,6 +56,11 @@ function getUserRestaurant()
 // Restaurant Views (Protected by Tyro auth middleware)
 Route::middleware(['auth'])->prefix('restaurant')->group(function () {
 
+    // Store new restaurant (Super Admin only)
+    Route::post('/store', [\App\Http\Controllers\Restaurant\RestaurantController::class, 'store'])
+        ->middleware('role:super-admin')
+        ->name('restaurant.store');
+
     // Switch restaurant (for super admin)
     Route::get('/switch/{id}', function ($id) {
         if (!auth()->user()->hasRole('super-admin')) {

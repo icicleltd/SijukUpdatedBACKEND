@@ -68,8 +68,8 @@ class RestaurantController extends Controller
             'longitude' => 'nullable|numeric',
             'opening_time' => 'nullable|date_format:H:i',
             'closing_time' => 'nullable|date_format:H:i',
-            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
-            'cover_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:5120',
+            'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg',
+            'cover_image' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg',
             'owner_email' => 'required|email|unique:users,email',
             'owner_name' => 'required|string|max:255',
             'owner_password' => 'nullable|string|min:8',
@@ -124,20 +124,13 @@ class RestaurantController extends Controller
 
             DB::commit();
 
-            return response()->json([
-                'message' => 'Restaurant created successfully',
-                'restaurant' => $restaurant->load('owner'),
-                'owner_credentials' => [
-                    'email' => $owner->email,
-                    'temporary_password' => $validated['owner_password'] ?? 'Sent via email',
-                ]
-            ], 201);
+            return redirect()->route('restaurant.index')
+                ->with('success', 'Restaurant "' . $restaurant->name . '" created successfully!');
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json([
-                'message' => 'Failed to create restaurant',
-                'error' => $e->getMessage()
-            ], 500);
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Failed to create restaurant: ' . $e->getMessage());
         }
     }
 

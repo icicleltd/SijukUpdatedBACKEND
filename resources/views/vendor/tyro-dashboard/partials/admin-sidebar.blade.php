@@ -99,7 +99,7 @@
         </div>
         @endif
 
-        <div class="sidebar-section">
+        <!-- <div class="sidebar-section">
             <div class="sidebar-section-title">Examples</div>
             <a href="{{ route('tyro-dashboard.components') }}" class="sidebar-link {{ (request()->routeIs('tyro-dashboard.components') || request()->routeIs('tyro-dashboard.examples.components')) ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -120,6 +120,6 @@
                 </svg>
                 Widgets
             </a>
-        </div>
+        </div> -->
     </nav>
 </aside>

@@ -287,7 +287,7 @@ return [
     */
     'verification' => [
         // Token expiration time in minutes
-        'expire' => env('TYRO_LOGIN_VERIFICATION_EXPIRE', 60),
+        'expire' => (int) env('TYRO_LOGIN_VERIFICATION_EXPIRE', 60),
     ],
 
     /*

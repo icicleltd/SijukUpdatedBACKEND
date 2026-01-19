@@ -8,6 +8,10 @@
     <span>Restaurants</span>
 @endsection
 
+@push('styles')
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+@endpush
+
 @section('content')
     <div class="page-header">
         <div class="page-header-row">
@@ -219,7 +223,10 @@
                         <!-- Row 4: Description (full width) -->
                         <div class="form-group" style="margin-bottom: 1rem;">
                             <label class="form-label">Description</label>
-                            <textarea name="description" rows="3" class="form-input"></textarea>
+                            <div class="richtext-wrapper">
+                                <div id="descriptionEditor" style="height: 150px; background: var(--background);"></div>
+                                <textarea name="description" id="description" style="display:none;"></textarea>
+                            </div>
                         </div>
 
                         <!-- Row 5: Logo and Cover Image (2 columns) -->
@@ -309,7 +316,51 @@
         </div>
     </div>
 
+    @push('scripts')
+        <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+    @endpush
+
     <style>
+        .richtext-wrapper {
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .richtext-wrapper .ql-toolbar {
+            background: var(--muted);
+            border: none;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .richtext-wrapper .ql-container {
+            border: none;
+            font-family: inherit;
+        }
+
+        .richtext-wrapper .ql-editor {
+            min-height: 150px;
+            color: var(--foreground);
+        }
+
+        .richtext-wrapper .ql-editor.ql-blank::before {
+            color: var(--muted-foreground);
+            opacity: 0.6;
+            font-style: normal;
+        }
+
+        .richtext-wrapper .ql-stroke {
+            stroke: var(--foreground);
+        }
+
+        .richtext-wrapper .ql-fill {
+            fill: var(--foreground);
+        }
+
+        .richtext-wrapper .ql-picker-label {
+            color: var(--foreground);
+        }
+
         .image-upload-box {
             border: 2px dashed var(--border);
             border-radius: 8px;
@@ -387,6 +438,11 @@
             const form = document.getElementById('createRestaurantForm');
             form.reset();
 
+            // Reset Quill editor
+            if (window.descriptionQuill) {
+                window.descriptionQuill.setContents([]);
+            }
+
             // Reset image previews
             document.getElementById('logoPreview').innerHTML = `
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 48px; height: 48px; color: var(--muted-foreground);">
@@ -412,6 +468,37 @@
 
         // Wait for DOM to be ready
         document.addEventListener('DOMContentLoaded', function() {
+            // Initialize Quill editor
+            if (document.getElementById('descriptionEditor')) {
+                window.descriptionQuill = new Quill('#descriptionEditor', {
+                    theme: 'snow',
+                    modules: {
+                        toolbar: [
+                            ['bold', 'italic', 'underline', 'strike'],
+                            ['blockquote', 'code-block'],
+                            [{
+                                'list': 'ordered'
+                            }, {
+                                'list': 'bullet'
+                            }],
+                            [{
+                                'header': [1, 2, 3, false]
+                            }],
+                            ['link'],
+                            ['clean']
+                        ]
+                    },
+                    placeholder: 'Enter restaurant description...'
+                });
+
+                const descriptionTextarea = document.getElementById('description');
+
+                // Sync editor content to hidden textarea
+                window.descriptionQuill.on('text-change', function() {
+                    descriptionTextarea.value = window.descriptionQuill.root.innerHTML;
+                });
+            }
+
             // Form submission
             const form = document.getElementById('createRestaurantForm');
             if (form) {
@@ -432,8 +519,8 @@
                                 'Accept': 'application/json',
                                 'X-Requested-With': 'XMLHttpRequest',
                                 'X-CSRF-TOKEN': document.querySelector(
-                                    'meta[name="csrf-token"]')?.getAttribute(
-                                    'content') || ''
+                                        'meta[name="csrf-token"]')?.getAttribute('content') ||
+                                    ''
                             },
                             credentials: 'same-origin',
                             body: formData
@@ -448,8 +535,7 @@
                             // Show error message
                             const errors = result.errors || {};
                             const errorMessages = Object.values(errors).flat().join('\n') || result
-                                .message ||
-                                'Failed to create restaurant';
+                                .message || 'Failed to create restaurant';
                             alert('Error:\n' + errorMessages);
                         }
                     } catch (error) {

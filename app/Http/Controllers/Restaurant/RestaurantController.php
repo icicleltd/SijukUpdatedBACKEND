@@ -102,7 +102,7 @@ class RestaurantController extends Controller
             ]);
 
             // Assign restaurant-owner role
-            $role = Role::where('name', 'restaurant-owner')->first();
+            $role = Role::where('slug', 'restaurant-owner')->first();
             if ($role) {
                 $owner->assignRole($role);
             }

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class RestaurantController extends Controller
 {
@@ -89,11 +90,14 @@ class RestaurantController extends Controller
                 $coverImagePath = $request->file('cover_image')->store('restaurants/covers', 'public');
             }
 
+            // Generate password
+            $plainPassword = $validated['owner_password'] ?? Str::random(12);
+
             // Create owner account
             $owner = User::create([
                 'name' => $validated['owner_name'],
                 'email' => $validated['owner_email'],
-                'password' => Hash::make($validated['owner_password'] ?? Str::random(12)),
+                'password' => Hash::make($plainPassword),
                 'email_verified_at' => now(),
             ]);
 
@@ -126,8 +130,21 @@ class RestaurantController extends Controller
 
             DB::commit();
 
-            return redirect()->route('restaurant.index')
-                ->with('success', 'Restaurant "' . $restaurant->name . '" created successfully!');
+            // Store data in session for the details page
+            session([
+                'new_restaurant_data' => [
+                    'restaurant' => $restaurant->toArray(),
+                    'owner' => [
+                        'name' => $owner->name,
+                        'email' => $owner->email,
+                        'password' => $plainPassword,
+                    ],
+                    'logo_url' => $logoPath ? asset('storage/' . $logoPath) : null,
+                    'cover_image_url' => $coverImagePath ? asset('storage/' . $coverImagePath) : null,
+                ]
+            ]);
+
+            return redirect()->route('restaurant.details');
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()
@@ -237,5 +254,39 @@ class RestaurantController extends Controller
         ];
 
         return response()->json($stats);
+    }
+
+    /**
+     * Display newly created restaurant details with credentials.
+     */
+    public function showDetails()
+    {
+        $data = session('new_restaurant_data');
+
+        if (!$data) {
+            return redirect()->route('restaurant.index')
+                ->with('error', 'No restaurant data found. The session may have expired.');
+        }
+
+        return view('vendor.tyro-dashboard.restaurant.details', compact('data'));
+    }
+
+    /**
+     * Download restaurant details as PDF.
+     */
+    public function downloadPdf()
+    {
+        $data = session('new_restaurant_data');
+
+        if (!$data) {
+            return redirect()->route('restaurant.index')
+                ->with('error', 'No restaurant data found. The session may have expired.');
+        }
+
+        $pdf = Pdf::loadView('vendor.tyro-dashboard.restaurant.pdf', compact('data'));
+
+        $filename = 'restaurant_' . str_replace(' ', '_', $data['restaurant']['name']) . '_' . date('Y-m-d') . '.pdf';
+
+        return $pdf->download($filename);
     }
 }

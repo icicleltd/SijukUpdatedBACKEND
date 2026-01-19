@@ -61,6 +61,16 @@ Route::middleware(['auth'])->prefix('restaurant')->group(function () {
         ->middleware('role:super-admin')
         ->name('restaurant.store');
 
+    // Display newly created restaurant details
+    Route::get('/details', [\App\Http\Controllers\Restaurant\RestaurantController::class, 'showDetails'])
+        ->middleware('role:super-admin')
+        ->name('restaurant.details');
+
+    // Download restaurant details as PDF
+    Route::get('/download-pdf', [\App\Http\Controllers\Restaurant\RestaurantController::class, 'downloadPdf'])
+        ->middleware('role:super-admin')
+        ->name('restaurant.download.pdf');
+
     // Switch restaurant (for super admin)
     Route::get('/switch/{id}', function ($id) {
         if (!auth()->user()->hasRole('super-admin')) {

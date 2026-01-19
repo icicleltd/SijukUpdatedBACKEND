@@ -53,4 +53,49 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    /**
+     * Restaurant relationships
+     */
+    public function ownedRestaurants()
+    {
+        return $this->hasMany(Restaurant::class, 'owner_id');
+    }
+
+    public function staffAssignments()
+    {
+        return $this->hasMany(StaffAssignment::class);
+    }
+
+    public function restaurants()
+    {
+        return $this->belongsToMany(Restaurant::class, 'staff_assignments')
+            ->withPivot('role', 'is_active', 'hired_date', 'hourly_rate', 'commission_rate')
+            ->withTimestamps();
+    }
+
+    public function orders()
+    {
+        return $this->hasMany(Order::class, 'created_by');
+    }
+
+    public function servedOrders()
+    {
+        return $this->hasMany(Order::class, 'served_by');
+    }
+
+    public function createdBookings()
+    {
+        return $this->hasMany(TableBooking::class, 'created_by');
+    }
+
+    public function inventoryTransactions()
+    {
+        return $this->hasMany(InventoryTransaction::class, 'created_by');
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class, 'created_by');
+    }
 }

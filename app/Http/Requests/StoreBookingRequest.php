@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreBookingRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return auth()->check();
+    }
+
+    public function rules(): array
+    {
+        return [
+            'table_id' => 'required|exists:restaurant_tables,id',
+            'customer_id' => 'nullable|exists:users,id',
+            'customer_name' => 'required|string|max:255',
+            'customer_phone' => 'required|string|max:20',
+            'customer_email' => 'nullable|email',
+            'booking_date' => 'required|date|after_or_equal:today',
+            'booking_time' => 'required|date_format:H:i',
+            'party_size' => 'required|integer|min:1',
+            'special_requests' => 'nullable|string|max:1000',
+            'status' => 'nullable|in:pending,confirmed,seated,completed,cancelled,no_show'
+        ];
+    }
+}

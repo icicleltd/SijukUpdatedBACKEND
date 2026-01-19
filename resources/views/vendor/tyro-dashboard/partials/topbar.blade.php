@@ -26,15 +26,15 @@
         <div class="user-dropdown" id="userDropdown">
             <button type="button" class="user-dropdown-btn" onclick="toggleUserDropdown()">
                 <div class="user-avatar">
-                    {{ strtoupper(substr($user->name ?? 'U', 0, 1)) }}
+                    {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}
                 </div>
                 <div class="user-info">
-                    <div class="user-name">{{ $user->name ?? 'User' }}</div>
+                    <div class="user-name">{{ auth()->user()->name ?? 'User' }}</div>
                     <div class="user-role">
-                        @if(method_exists($user, 'roles') && $user->roles->count())
-                            {{ $user->roles->first()->name }}
+                        @if(auth()->user() && method_exists(auth()->user(), 'roles') && auth()->user()->roles->count())
+                        {{ auth()->user()->roles->first()->name }}
                         @else
-                            User
+                        User
                         @endif
                     </div>
                 </div>

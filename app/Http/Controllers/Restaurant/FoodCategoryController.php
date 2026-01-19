@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers\Restaurant;
+
+use App\Http\Controllers\Controller;
+use App\Models\FoodCategory;
+use Illuminate\Http\Request;
+
+class FoodCategoryController extends Controller
+{
+    public function index(Request $request)
+    {
+        $restaurantId = $request->route('restaurant');
+
+        $query = FoodCategory::where('restaurant_id', $restaurantId)
+            ->withCount('foodItems');
+
+        if ($request->has('search')) {
+            $query->where('name', 'like', '%' . $request->search . '%');
+        }
+
+        if ($request->has('is_active')) {
+            $query->where('is_active', $request->is_active);
+        }
+
+        $categories = $query->orderBy('sort_order')->get();
+
+        return response()->json($categories);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'restaurant_id' => 'required|exists:restaurants,id',
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'sort_order' => 'nullable|integer',
+            'is_active' => 'boolean'
+        ]);
+
+        $category = FoodCategory::create($validated);
+
+        return response()->json($category, 201);
+    }
+
+    public function show($restaurantId, $id)
+    {
+        $category = FoodCategory::where('restaurant_id', $restaurantId)
+            ->withCount('foodItems')
+            ->findOrFail($id);
+
+        return response()->json($category);
+    }
+
+    public function update(Request $request, $restaurantId, $id)
+    {
+        $category = FoodCategory::where('restaurant_id', $restaurantId)->findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'description' => 'nullable|string',
+            'sort_order' => 'nullable|integer',
+            'is_active' => 'boolean'
+        ]);
+
+        $category->update($validated);
+
+        return response()->json($category);
+    }
+
+    public function destroy($restaurantId, $id)
+    {
+        $category = FoodCategory::where('restaurant_id', $restaurantId)->findOrFail($id);
+
+        // Check if category has food items
+        if ($category->foodItems()->count() > 0) {
+            return response()->json([
+                'message' => 'Cannot delete category with existing food items'
+            ], 422);
+        }
+
+        $category->delete();
+
+        return response()->json(null, 204);
+    }
+
+    public function reorder(Request $request, $restaurantId)
+    {
+        $validated = $request->validate([
+            'categories' => 'required|array',
+            'categories.*.id' => 'required|exists:food_categories,id',
+            'categories.*.sort_order' => 'required|integer'
+        ]);
+
+        foreach ($validated['categories'] as $categoryData) {
+            FoodCategory::where('id', $categoryData['id'])
+                ->where('restaurant_id', $restaurantId)
+                ->update(['sort_order' => $categoryData['sort_order']]);
+        }
+
+        return response()->json(['message' => 'Categories reordered successfully']);
+    }
+}

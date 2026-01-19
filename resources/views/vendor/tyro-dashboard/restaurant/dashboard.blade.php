@@ -135,8 +135,12 @@
             try {
                 const response = await fetch(`/api/restaurants/${restaurantId}/dashboard/overview`, {
                     headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
-                    }
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
+                    },
+                    credentials: 'same-origin'
                 });
                 const data = await response.json();
 
@@ -155,8 +159,12 @@
             try {
                 const response = await fetch(`/api/restaurants/${restaurantId}/dashboard/sales?days=7`, {
                     headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
-                    }
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
+                    },
+                    credentials: 'same-origin'
                 });
                 const data = await response.json();
 
@@ -203,8 +211,12 @@
             try {
                 const response = await fetch(`/api/restaurants/${restaurantId}/dashboard/top-items`, {
                     headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
-                    }
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
+                    },
+                    credentials: 'same-origin'
                 });
                 const data = await response.json();
 
@@ -231,8 +243,12 @@
             try {
                 const response = await fetch(`/api/restaurants/${restaurantId}/dashboard/recent-orders`, {
                     headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
-                    }
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
+                    },
+                    credentials: 'same-origin'
                 });
                 const data = await response.json();
 

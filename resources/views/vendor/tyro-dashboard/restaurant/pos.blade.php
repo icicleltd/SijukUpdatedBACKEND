@@ -162,8 +162,12 @@
             try {
                 const response = await fetch(`/api/restaurants/${restaurantId}/categories`, {
                     headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
-                    }
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
+                    },
+                    credentials: 'same-origin'
                 });
                 categories = await response.json();
 
@@ -186,8 +190,12 @@
             try {
                 const response = await fetch(`/api/restaurants/${restaurantId}/food-items?available=1`, {
                     headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
-                    }
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
+                    },
+                    credentials: 'same-origin'
                 });
                 menuItems = await response.json();
                 displayMenuItems(menuItems);
@@ -200,8 +208,12 @@
             try {
                 const response = await fetch(`/api/restaurants/${restaurantId}/tables?available=1`, {
                     headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
-                    }
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
+                    },
+                    credentials: 'same-origin'
                 });
                 tables = await response.json();
 
@@ -239,7 +251,7 @@
             const buttons = document.querySelectorAll('#categories-tabs button');
             buttons.forEach(btn => {
                 if (btn.dataset.category === categoryId || (categoryId === 'all' && btn.dataset.category ===
-                    'all')) {
+                        'all')) {
                     btn.className = 'btn btn-primary btn-sm active-category';
                 } else {
                     btn.className = 'btn btn-secondary btn-sm';
@@ -364,8 +376,12 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
                     },
+                    credentials: 'same-origin',
                     body: JSON.stringify(orderData)
                 });
 

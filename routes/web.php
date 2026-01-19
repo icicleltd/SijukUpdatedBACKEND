@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\File;
+use Illuminate\Http\Request;
 use App\Models\Restaurant;
 
 Route::get('/', function () {
@@ -68,8 +69,29 @@ Route::middleware(['auth'])->prefix('restaurant')->group(function () {
     })->name('restaurant.switch');
 
     // Restaurant List (Super Admin only)
-    Route::get('/index', function () {
-        return view('tyro-dashboard::restaurant.index');
+    Route::get('/index', function (Request $request) {
+        $user = $request->user();
+
+        // Get restaurants based on user role
+        if ($user->hasRole('super-admin')) {
+            $restaurants = Restaurant::with('owner')
+                ->when($request->status, fn($q, $status) => $q->where('status', $status))
+                ->when(
+                    $request->search,
+                    fn($q, $search) =>
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                )
+                ->latest()
+                ->get();
+        } else {
+            $restaurants = $user->ownedRestaurants()
+                ->with('owner')
+                ->latest()
+                ->get();
+        }
+
+        return view('tyro-dashboard::restaurant.index', compact('restaurants'));
     })->middleware('role:super-admin')->name('restaurant.index');
 
     // Dashboard

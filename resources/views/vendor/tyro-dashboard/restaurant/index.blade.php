@@ -29,34 +29,134 @@
     <!-- Filters -->
     <div class="card" style="margin-bottom: 1rem;">
         <div class="card-body">
-            <div class="filters-bar">
-                <div class="search-box">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
-                    <input type="text" id="search" class="form-input" placeholder="Search restaurants...">
+            <form action="{{ route('restaurant.index') }}" method="GET">
+                <div class="filters-bar">
+                    <div class="search-box">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input type="text" name="search" id="search" class="form-input"
+                            placeholder="Search restaurants..." value="{{ request('search') }}">
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">Status:</label>
+                        <select name="status" id="status-filter" class="form-select" style="min-width: 150px;">
+                            <option value="">All Status</option>
+                            <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+                            <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>Inactive
+                            </option>
+                            <option value="suspended" {{ request('status') === 'suspended' ? 'selected' : '' }}>Suspended
+                            </option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-secondary">Apply Filters</button>
+                    @if (request()->hasAny(['search', 'status']))
+                        <a href="{{ route('restaurant.index') }}" class="btn btn-ghost">Clear Filters</a>
+                    @endif
                 </div>
-                <div class="filter-group">
-                    <label class="filter-label">Status:</label>
-                    <select id="status-filter" class="form-select" style="min-width: 150px;">
-                        <option value="">All Status</option>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="suspended">Suspended</option>
-                    </select>
-                </div>
-                <button onclick="applyFilters()" class="btn btn-secondary">Apply Filters</button>
-            </div>
+            </form>
         </div>
     </div>
 
-    <!-- Restaurants Grid -->
-    <div id="restaurants-grid" class="grid-2">
-        <!-- Loading state -->
-        <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem;">
-            <p style="color: var(--text-secondary);">Loading restaurants...</p>
-        </div>
+    <!-- Restaurants Table -->
+    <div class="card">
+        @if ($restaurants->count())
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Restaurant</th>
+                            <th>Location</th>
+                            <th>Contact</th>
+                            <th>Owner</th>
+                            <th>Status</th>
+                            <th style="text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($restaurants as $restaurant)
+                            <tr>
+                                <td>
+                                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                        @if ($restaurant->logo)
+                                            <img src="{{ $restaurant->logo }}" alt="{{ $restaurant->name }}"
+                                                style="width: 40px; height: 40px; border-radius: var(--radius-md); object-fit: cover;">
+                                        @else
+                                            <div
+                                                style="width: 40px; height: 40px; border-radius: var(--radius-md); background: linear-gradient(135deg, var(--primary), var(--primary-dark)); display: flex; align-items: center; justify-content: center; color: white; font-weight: 600;">
+                                                {{ strtoupper(substr($restaurant->name, 0, 2)) }}
+                                            </div>
+                                        @endif
+                                        <div>
+                                            <div style="font-weight: 500;">{{ $restaurant->name }}</div>
+                                            <div style="font-size: 0.875rem; color: var(--text-secondary);">
+                                                {{ Str::limit($restaurant->description, 40) ?: 'No description' }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.875rem;">
+                                        <div>{{ $restaurant->city }}, {{ $restaurant->country }}</div>
+                                        @if ($restaurant->postal_code)
+                                            <div style="color: var(--text-secondary);">{{ $restaurant->postal_code }}</div>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.875rem;">
+                                        <div>{{ $restaurant->email }}</div>
+                                        <div style="color: var(--text-secondary);">{{ $restaurant->phone }}</div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.875rem;">{{ $restaurant->owner->name }}</div>
+                                </td>
+                                <td>
+                                    <span
+                                        class="badge badge-{{ $restaurant->status === 'active' ? 'success' : ($restaurant->status === 'suspended' ? 'danger' : 'secondary') }}">
+                                        {{ ucfirst($restaurant->status) }}
+                                    </span>
+                                </td>
+                                <td style="text-align: right;">
+                                    <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                                        <a href="{{ route('restaurant.switch', $restaurant->id) }}"
+                                            class="btn btn-sm btn-primary">
+                                            Open
+                                        </a>
+                                        <button onclick="viewRestaurant({{ $restaurant->id }})"
+                                            class="btn btn-sm btn-secondary">
+                                            Details
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <div class="card-body" style="text-align: center; padding: 3rem;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    style="width: 64px; height: 64px; margin: 0 auto 1rem; color: var(--text-tertiary);">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                </svg>
+                <h3 style="margin-bottom: 0.5rem; font-size: 1.25rem; font-weight: 600;">No Restaurants Available</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">Get started by creating your first
+                    restaurant</p>
+                @if (auth()->user()->hasRole('super-admin'))
+                    <button onclick="openCreateModal()" class="btn btn-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            style="width: 20px; height: 20px;">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                        </svg>
+                        Create Your First Restaurant
+                    </button>
+                @endif
+            </div>
+        @endif
     </div>
 
     <!-- Create Restaurant Modal -->
@@ -145,88 +245,6 @@
     </div>
 
     <script>
-        let restaurants = [];
-
-        async function fetchRestaurants() {
-            try {
-                const search = document.getElementById('search').value;
-                const status = document.getElementById('status-filter').value;
-
-                const params = new URLSearchParams();
-                if (search) params.append('search', search);
-                if (status) params.append('status', status);
-
-                const response = await fetch(`/api/restaurants?${params}`, {
-                    headers: {
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
-                    }
-                });
-
-                const data = await response.json();
-                restaurants = data.data;
-                displayRestaurants();
-            } catch (error) {
-                console.error('Error fetching restaurants:', error);
-            }
-        }
-
-        function displayRestaurants() {
-            const grid = document.getElementById('restaurants-grid');
-
-            if (restaurants.length === 0) {
-                grid.innerHTML =
-                    '<div class="card" style="grid-column: 1 / -1; text-align: center; padding: 3rem;"><p style="color: var(--text-secondary);">No restaurants found</p></div>';
-                return;
-            }
-
-            grid.innerHTML = restaurants.map(restaurant => `
-        <div class="card">
-            ${restaurant.cover_image ? `
-                    <img src="${restaurant.cover_image}" alt="${restaurant.name}" style="width: 100%; height: 200px; object-fit: cover; border-radius: var(--radius-lg) var(--radius-lg) 0 0;">
-                ` : `
-                    <div style="width: 100%; height: 200px; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); border-radius: var(--radius-lg) var(--radius-lg) 0 0;"></div>
-                `}
-            <div class="card-body">
-                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.75rem;">
-                    <h3 class="card-title" style="margin: 0;">${restaurant.name}</h3>
-                    <span class="badge badge-${getStatusClass(restaurant.status)}">${restaurant.status}</span>
-                </div>
-                
-                <p style="color: var(--text-secondary); margin-bottom: 1rem; font-size: 0.875rem;">${restaurant.description || 'No description'}</p>
-                
-                <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; font-size: 0.875rem; color: var(--text-secondary);">
-                    <div><strong>📍</strong> ${restaurant.city}, ${restaurant.country}</div>
-                    <div><strong>📧</strong> ${restaurant.email}</div>
-                    <div><strong>📞</strong> ${restaurant.phone}</div>
-                    <div><strong>👤</strong> Owner: ${restaurant.owner.name}</div>
-                </div>
-                
-                <div style="display: flex; gap: 0.5rem;">
-                    <a href="/restaurant/switch/${restaurant.id}" class="btn btn-primary" style="flex: 1; text-align: center; text-decoration: none;">
-                        Open Dashboard
-                    </a>
-                    <button onclick="viewRestaurant(${restaurant.id})" class="btn btn-secondary">
-                        Details
-                    </button>
-                </div>
-            </div>
-        </div>
-    `).join('');
-        }
-
-        function getStatusClass(status) {
-            const classes = {
-                active: 'success',
-                inactive: 'secondary',
-                suspended: 'danger'
-            };
-            return classes[status] || 'secondary';
-        }
-
-        function applyFilters() {
-            fetchRestaurants();
-        }
-
         function openCreateModal() {
             document.getElementById('createModal').style.display = 'flex';
         }
@@ -237,12 +255,17 @@
         }
 
         function viewRestaurant(id) {
-            window.location.href = `/restaurants/${id}/dashboard`;
+            window.location.href = `/restaurant/switch/${id}`;
         }
 
         // Form submission
         document.getElementById('createRestaurantForm').addEventListener('submit', async function(e) {
             e.preventDefault();
+
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = 'Creating...';
 
             const formData = new FormData(e.target);
             const data = Object.fromEntries(formData);
@@ -252,34 +275,34 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute(
+                            'content') || ''
                     },
+                    credentials: 'same-origin',
                     body: JSON.stringify(data)
                 });
 
                 const result = await response.json();
 
                 if (response.ok) {
-                    alert('Restaurant created successfully!');
-                    closeCreateModal();
-                    fetchRestaurants();
+                    // Redirect to refresh the page with new restaurant
+                    window.location.href = '{{ route('restaurant.index') }}';
                 } else {
-                    alert('Error: ' + result.message);
+                    // Show error message
+                    const errors = result.errors || {};
+                    const errorMessages = Object.values(errors).flat().join('\n') || result.message ||
+                        'Failed to create restaurant';
+                    alert('Error:\n' + errorMessages);
                 }
             } catch (error) {
-                alert('Error creating restaurant');
-                console.error(error);
+                console.error('Error creating restaurant:', error);
+                alert('Error: Failed to create restaurant. Please try again.');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
             }
         });
-
-        // Search on enter
-        document.getElementById('search').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                applyFilters();
-            }
-        });
-
-        // Initial load
-        fetchRestaurants();
     </script>
 @endsection

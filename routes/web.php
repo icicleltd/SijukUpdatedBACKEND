@@ -6,6 +6,18 @@ use Illuminate\Http\Request;
 use App\Models\Restaurant;
 
 Route::get('/', function () {
+    $user = auth()->user();
+
+    // Redirect restaurant owners to their restaurant dashboard
+    if ($user && $user->hasRole('restaurant-owner')) {
+        return redirect('/restaurant/dashboard');
+    }
+
+    // Redirect staff to their restaurant dashboard
+    if ($user && $user->hasRole('staff')) {
+        return redirect('/restaurant/dashboard');
+    }
+
     return redirect('/dashboard');
 });
 
@@ -208,3 +220,16 @@ Route::middleware(['auth'])->prefix('restaurant')->group(function () {
             : response('Bookings view coming soon', 200);
     })->name('restaurant.bookings');
 });
+
+// Override the main dashboard route for restaurant owners and staff
+Route::get('/dashboard', function () {
+    $user = auth()->user();
+
+    // Redirect restaurant owners and staff to restaurant dashboard
+    if ($user && ($user->hasRole('restaurant-owner') || $user->hasRole('staff'))) {
+        return redirect('/restaurant/dashboard');
+    }
+
+    // For other users, show the default Tyro dashboard
+    return app()->make(\HasinHayder\Tyro\Http\Controllers\DashboardController::class)->index();
+})->middleware(['auth'])->name('tyro-dashboard.index');

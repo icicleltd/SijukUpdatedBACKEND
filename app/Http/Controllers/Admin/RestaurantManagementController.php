@@ -24,7 +24,7 @@ class RestaurantManagementController extends Controller
     {
         // Store selected restaurant in session
         session(['active_restaurant_id' => $restaurant->id]);
-        
+
         $orders = $restaurant->orders()
             ->with(['items.foodItem', 'table', 'creator', 'server'])
             ->when($request->status, fn($q, $status) => $q->where('status', $status))
@@ -40,7 +40,7 @@ class RestaurantManagementController extends Controller
     {
         // Store selected restaurant in session
         session(['active_restaurant_id' => $restaurant->id]);
-        
+
         $items = $restaurant->foodItems()
             ->with('category')
             ->when($request->category_id, fn($q, $cat) => $q->where('category_id', $cat))
@@ -54,7 +54,7 @@ class RestaurantManagementController extends Controller
     {
         // Store selected restaurant in session
         session(['active_restaurant_id' => $restaurant->id]);
-        
+
         $query = InventoryItem::where('restaurant_id', $restaurant->id)
             ->with('supplier');
 
@@ -78,10 +78,14 @@ class RestaurantManagementController extends Controller
     {
         // Store selected restaurant in session
         session(['active_restaurant_id' => $restaurant->id]);
-        
-        $query = TableBooking::whereHas('table', function ($q) use ($restaurant) {
-            $q->where('restaurant_id', $restaurant->id);
-        })->with(['table']);
+
+        // Eager load tables with their relationships for the modal
+        $restaurant->load(['tables' => function($query) {
+            $query->withCount(['bookings', 'orders']);
+        }]);
+
+        $query = TableBooking::where('restaurant_id', $restaurant->id)
+            ->with(['table']);
 
         if ($request->has('status')) {
             $query->where('status', $request->status);
@@ -102,7 +106,7 @@ class RestaurantManagementController extends Controller
     {
         // Store selected restaurant in session
         session(['active_restaurant_id' => $restaurant->id]);
-        
+
         $query = StaffAssignment::where('restaurant_id', $restaurant->id)
             ->with('user');
 

@@ -164,9 +164,14 @@
             ]);
         }
 
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+        });
+
         async function loadCategories() {
             try {
-                const response = await fetch(`/api/restaurants/${restaurantId}/categories`, {
+                const response = await fetch(`/api/restaurants/${restaurantId}/pos/menu`, {
                     headers: {
                         'Accept': 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
@@ -174,20 +179,36 @@
                     },
                     credentials: 'same-origin'
                 });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
                 categories = await response.json();
+
+                // Handle if categories is paginated
+                if (categories.data) {
+                    categories = categories.data;
+                }
 
                 const container = document.getElementById('categories-tabs');
                 const allButton = container.querySelector('[data-category="all"]');
-                categories.forEach(cat => {
-                    const btn = document.createElement('button');
-                    btn.className = 'btn btn-secondary btn-sm';
-                    btn.textContent = cat.name;
-                    btn.dataset.category = cat.id;
-                    btn.onclick = () => filterByCategory(cat.id);
-                    container.appendChild(btn);
-                });
+
+                if (categories && categories.length > 0) {
+                    categories.forEach(cat => {
+                        const btn = document.createElement('button');
+                        btn.className = 'btn btn-secondary btn-sm';
+                        btn.textContent = cat.name;
+                        btn.dataset.category = cat.id;
+                        btn.onclick = () => filterByCategory(cat.id);
+                        container.appendChild(btn);
+                    });
+                } else {
+                    console.warn('No categories found');
+                }
             } catch (error) {
                 console.error('Error loading categories:', error);
+                document.getElementById('categories-tabs').innerHTML = '<div class="text-secondary">Failed to load categories</div>';
             }
         }
 
@@ -201,10 +222,35 @@
                     },
                     credentials: 'same-origin'
                 });
-                menuItems = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                // Handle paginated response or direct array
+                menuItems = Array.isArray(data) ? data : (data.data || []);
+
+                // If we have categories loaded, use items from categories instead
+                if (categories && categories.length > 0) {
+                    const allItems = [];
+                    categories.forEach(cat => {
+                        if (cat.food_items && Array.isArray(cat.food_items)) {
+                            allItems.push(...cat.food_items);
+                        }
+                    });
+                    if (allItems.length > 0) {
+                        menuItems = allItems;
+                    }
+                }
+
                 displayMenuItems(menuItems);
             } catch (error) {
                 console.error('Error loading menu items:', error);
+                const container = document.getElementById('menu-items');
+                if (container) {
+                    container.innerHTML = '<div class="text-center text-secondary" style="padding: 2rem;">Failed to load menu items. Please check console for details.</div>';
+                }
             }
         }
 
@@ -218,16 +264,26 @@
                     },
                     credentials: 'same-origin'
                 });
-                tables = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                tables = Array.isArray(data) ? data : (data.data || []);
 
                 const select = document.getElementById('table-number');
-                select.innerHTML = '<option value="">Select Table</option>';
-                tables.forEach(table => {
-                    const option = document.createElement('option');
-                    option.value = table.id;
-                    option.textContent = `Table ${table.table_number} (${table.capacity} seats)`;
-                    select.appendChild(option);
-                });
+                if (select) {
+                    select.innerHTML = '<option value="">Select Table</option>';
+                    if (Array.isArray(tables)) {
+                        tables.forEach(table => {
+                            const option = document.createElement('option');
+                            option.value = table.id;
+                            option.textContent = `Table ${table.table_number} (${table.capacity} seats)`;
+                            select.appendChild(option);
+                        });
+                    }
+                }
             } catch (error) {
                 console.error('Error loading tables:', error);
             }
@@ -236,7 +292,12 @@
         function displayMenuItems(items) {
             const container = document.getElementById('menu-items');
 
-            if (items.length === 0) {
+            if (!container) {
+                console.error('Menu items container not found');
+                return;
+            }
+
+            if (!items || items.length === 0) {
                 container.innerHTML =
                     '<div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-secondary);">No items found</div>';
                 return;
@@ -262,10 +323,26 @@
             });
 
             if (categoryId === 'all') {
-                displayMenuItems(menuItems);
+                // Get all items from all categories
+                const allItems = [];
+                if (categories && Array.isArray(categories)) {
+                    categories.forEach(cat => {
+                        if (cat.food_items && Array.isArray(cat.food_items)) {
+                            allItems.push(...cat.food_items);
+                        }
+                    });
+                }
+                displayMenuItems(allItems.length > 0 ? allItems : menuItems);
             } else {
-                const filtered = menuItems.filter(item => item.category_id === parseInt(categoryId));
-                displayMenuItems(filtered);
+                // Find category and display its items
+                const category = categories.find(cat => cat.id === parseInt(categoryId));
+                if (category && category.food_items) {
+                    displayMenuItems(category.food_items);
+                } else {
+                    // Fallback to filtering menuItems array
+                    const filtered = Array.isArray(menuItems) ? menuItems.filter(item => item.category_id === parseInt(categoryId)) : [];
+                    displayMenuItems(filtered);
+                }
             }
         }
 

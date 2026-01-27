@@ -3,35 +3,56 @@
 namespace App\Http\Controllers\Restaurant;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreInventoryItemRequest;
+use App\Http\Requests\UpdateInventoryItemRequest;
 use App\Models\InventoryItem;
 use App\Models\InventoryTransaction;
+use App\Models\Restaurant;
 use Illuminate\Http\Request;
 
 class InventoryItemController extends Controller
 {
     use \App\Traits\ResolvesRestaurant;
-    use \Illuminate\Foundation\Validation\ValidatesRequests;
 
-    public function index(Request $request, ?\App\Models\Restaurant $restaurant = null)
+    protected function authorizeRestaurantAccess(Restaurant $restaurant): void
+    {
+        $user = auth()->user();
+
+        if ($user->hasRole('super-admin')) {
+            return;
+        }
+
+        if ($user->hasRole('restaurant-owner')) {
+            if ($restaurant->owner_id !== $user->id) {
+                abort(403, 'You do not have access to this restaurant.');
+            }
+            return;
+        }
+
+        abort(403, 'Unauthorized access.');
+    }
+
+    public function index(Request $request, ?Restaurant $restaurant = null)
     {
         if (!$restaurant) {
-             // Try to get from route if not injected (e.g. if binding failed or not set)
-             $restaurantId = $request->route('restaurant');
-             if ($restaurantId && is_string($restaurantId)) {
-                 $restaurant = \App\Models\Restaurant::find($restaurantId);
-             } elseif ($restaurantId instanceof \App\Models\Restaurant) {
-                 $restaurant = $restaurantId;
-             }
+            $restaurantId = $request->route('restaurant');
+            if ($restaurantId && is_string($restaurantId)) {
+                $restaurant = Restaurant::find($restaurantId);
+            } elseif ($restaurantId instanceof Restaurant) {
+                $restaurant = $restaurantId;
+            }
         }
 
         if (!$restaurant) {
-             $restaurant = $this->getWebRestaurant();
-             if (!$restaurant) {
-                 return $request->wantsJson() 
-                     ? response()->json(['message' => 'Restaurant not found'], 404)
-                     : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
-             }
+            $restaurant = $this->getWebRestaurant();
+            if (!$restaurant) {
+                return $request->wantsJson()
+                    ? response()->json(['message' => 'Restaurant not found'], 404)
+                    : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+            }
         }
+
+        $this->authorizeRestaurantAccess($restaurant);
 
         $query = InventoryItem::where('restaurant_id', $restaurant->id)
             ->with('supplier');
@@ -44,7 +65,7 @@ class InventoryItemController extends Controller
         }
 
         if ($request->has('low_stock') && $request->low_stock) {
-            $query->whereRaw('current_quantity <= reorder_level');
+            $query->whereColumn('current_stock', '<=', 'minimum_stock');
         }
 
         $items = $query->orderBy('name')->paginate($request->get('per_page', 15));
@@ -56,62 +77,177 @@ class InventoryItemController extends Controller
         return view('restaurant.inventory', compact('restaurant', 'items'));
     }
 
-    public function store(Request $request)
+    public function store(StoreInventoryItemRequest $request, Restaurant $restaurant = null)
     {
-        $validated = $request->validate([
-            'restaurant_id' => 'required|exists:restaurants,id',
-            'supplier_id' => 'nullable|exists:suppliers,id',
-            'name' => 'required|string|max:255',
-            'sku' => 'nullable|string|unique:inventory_items,sku',
-            'unit' => 'required|string|max:50',
-            'current_quantity' => 'required|numeric|min:0',
-            'reorder_level' => 'required|numeric|min:0',
-            'unit_cost' => 'required|numeric|min:0'
-        ]);
+        if (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+            if (!$restaurant) {
+                return $request->wantsJson()
+                    ? response()->json(['message' => 'Restaurant not found'], 404)
+                    : back()->with('error', 'Restaurant not found.');
+            }
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        $validated = $request->validated();
+        $validated['restaurant_id'] = $restaurant->id;
+
+        // Map form fields to model fields
+        if (isset($validated['current_quantity'])) {
+            $validated['current_stock'] = $validated['current_quantity'];
+            unset($validated['current_quantity']);
+        }
+        if (isset($validated['reorder_level'])) {
+            $validated['minimum_stock'] = $validated['reorder_level'];
+            unset($validated['reorder_level']);
+        }
+        if (isset($validated['unit_cost'])) {
+            $validated['unit_price'] = $validated['unit_cost'];
+            unset($validated['unit_cost']);
+        }
 
         $item = InventoryItem::create($validated);
 
-        return response()->json($item, 201);
+        if ($request->wantsJson()) {
+            return response()->json(['message' => 'Inventory item created successfully', 'item' => $item->load('supplier')], 201);
+        }
+
+        return redirect()->back()->with('success', 'Inventory item created successfully.');
     }
 
-    public function show($restaurantId, $id)
+    public function show(Request $request, Restaurant $restaurant = null, InventoryItem $inventoryItem = null)
     {
-        $item = InventoryItem::where('restaurant_id', $restaurantId)
-            ->with(['supplier', 'transactions' => fn($q) => $q->latest()->limit(10)])
-            ->findOrFail($id);
+        if (!$restaurant && $inventoryItem) {
+            $restaurant = $inventoryItem->restaurant;
+        } elseif (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+        }
 
-        return response()->json($item);
+        if (!$restaurant) {
+            return response()->json(['message' => 'Restaurant not found'], 404);
+        }
+
+        if (!$inventoryItem && $request->has('id')) {
+            $inventoryItem = InventoryItem::where('restaurant_id', $restaurant->id)
+                ->findOrFail($request->id);
+        }
+
+        if (!$inventoryItem || $inventoryItem->restaurant_id !== $restaurant->id) {
+            return response()->json(['message' => 'Inventory item not found'], 404);
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        return response()->json($inventoryItem->load(['supplier', 'transactions' => fn($q) => $q->latest()->limit(10)]));
     }
 
-    public function update(Request $request, $restaurantId, $id)
+    public function update(UpdateInventoryItemRequest $request, Restaurant $restaurant = null, InventoryItem $inventoryItem = null)
     {
-        $item = InventoryItem::where('restaurant_id', $restaurantId)->findOrFail($id);
+        if (!$restaurant && $inventoryItem) {
+            $restaurant = $inventoryItem->restaurant;
+        } elseif (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+        }
 
-        $validated = $request->validate([
-            'supplier_id' => 'nullable|exists:suppliers,id',
-            'name' => 'sometimes|required|string|max:255',
-            'sku' => 'sometimes|string|unique:inventory_items,sku,' . $id,
-            'unit' => 'sometimes|required|string|max:50',
-            'reorder_level' => 'sometimes|required|numeric|min:0',
-            'unit_cost' => 'sometimes|required|numeric|min:0'
-        ]);
+        if (!$restaurant) {
+            return $request->wantsJson()
+                ? response()->json(['message' => 'Restaurant not found'], 404)
+                : back()->with('error', 'Restaurant not found.');
+        }
 
-        $item->update($validated);
+        if (!$inventoryItem && $request->has('id')) {
+            $inventoryItem = InventoryItem::where('restaurant_id', $restaurant->id)
+                ->findOrFail($request->id);
+        }
 
-        return response()->json($item);
+        if (!$inventoryItem || $inventoryItem->restaurant_id !== $restaurant->id) {
+            return response()->json(['message' => 'Inventory item not found'], 404);
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        $validated = $request->validated();
+
+        // Map form fields to model fields
+        if (isset($validated['current_quantity'])) {
+            $validated['current_stock'] = $validated['current_quantity'];
+            unset($validated['current_quantity']);
+        }
+        if (isset($validated['reorder_level'])) {
+            $validated['minimum_stock'] = $validated['reorder_level'];
+            unset($validated['reorder_level']);
+        }
+        if (isset($validated['unit_cost'])) {
+            $validated['unit_price'] = $validated['unit_cost'];
+            unset($validated['unit_cost']);
+        }
+
+        $inventoryItem->update($validated);
+
+        if ($request->wantsJson()) {
+            return response()->json(['message' => 'Inventory item updated successfully', 'item' => $inventoryItem->load('supplier')]);
+        }
+
+        return redirect()->back()->with('success', 'Inventory item updated successfully.');
     }
 
-    public function destroy($restaurantId, $id)
+    public function destroy(Request $request, Restaurant $restaurant = null, InventoryItem $inventoryItem = null)
     {
-        $item = InventoryItem::where('restaurant_id', $restaurantId)->findOrFail($id);
-        $item->delete();
+        if (!$restaurant && $inventoryItem) {
+            $restaurant = $inventoryItem->restaurant;
+        } elseif (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+        }
 
-        return response()->json(null, 204);
+        if (!$restaurant) {
+            return $request->wantsJson()
+                ? response()->json(['message' => 'Restaurant not found'], 404)
+                : back()->with('error', 'Restaurant not found.');
+        }
+
+        if (!$inventoryItem && $request->has('id')) {
+            $inventoryItem = InventoryItem::where('restaurant_id', $restaurant->id)
+                ->findOrFail($request->id);
+        }
+
+        if (!$inventoryItem || $inventoryItem->restaurant_id !== $restaurant->id) {
+            return response()->json(['message' => 'Inventory item not found'], 404);
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        $inventoryItem->delete();
+
+        if ($request->wantsJson()) {
+            return response()->json(['message' => 'Inventory item deleted successfully'], 200);
+        }
+
+        return redirect()->back()->with('success', 'Inventory item deleted successfully.');
     }
 
-    public function adjustStock(Request $request, $restaurantId, $id)
+    public function adjustStock(Request $request, Restaurant $restaurant = null, InventoryItem $inventoryItem = null)
     {
-        $item = InventoryItem::where('restaurant_id', $restaurantId)->findOrFail($id);
+        if (!$restaurant && $inventoryItem) {
+            $restaurant = $inventoryItem->restaurant;
+        } elseif (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+        }
+
+        if (!$restaurant) {
+            return response()->json(['message' => 'Restaurant not found'], 404);
+        }
+
+        if (!$inventoryItem && $request->has('id')) {
+            $inventoryItem = InventoryItem::where('restaurant_id', $restaurant->id)
+                ->findOrFail($request->id);
+        }
+
+        if (!$inventoryItem || $inventoryItem->restaurant_id !== $restaurant->id) {
+            return response()->json(['message' => 'Inventory item not found'], 404);
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
 
         $validated = $request->validate([
             'type' => 'required|in:in,out,adjustment',
@@ -120,25 +256,43 @@ class InventoryItemController extends Controller
             'reference' => 'nullable|string'
         ]);
 
+        // Update stock based on transaction type
+        $quantity = $validated['quantity'];
+        if ($validated['type'] === 'in') {
+            $inventoryItem->current_stock += $quantity;
+        } elseif ($validated['type'] === 'out') {
+            $inventoryItem->current_stock = max(0, $inventoryItem->current_stock - $quantity);
+        } else {
+            $inventoryItem->current_stock = $quantity;
+        }
+        $inventoryItem->save();
+
         InventoryTransaction::create([
-            'inventory_item_id' => $item->id,
+            'inventory_item_id' => $inventoryItem->id,
             'type' => $validated['type'],
-            'quantity' => $validated['quantity'],
-            'unit_cost' => $item->unit_cost,
+            'quantity' => $quantity,
+            'unit_cost' => $inventoryItem->unit_price,
             'reason' => $validated['reason'] ?? null,
             'reference' => $validated['reference'] ?? null
         ]);
 
-        // Reload item to get updated quantity
-        $item->refresh();
-
-        return response()->json($item);
+        return response()->json(['message' => 'Stock adjusted successfully', 'item' => $inventoryItem->load('supplier')]);
     }
 
-    public function lowStock($restaurantId)
+    public function lowStock(Request $request, Restaurant $restaurant = null)
     {
-        $items = InventoryItem::where('restaurant_id', $restaurantId)
-            ->whereRaw('current_quantity <= reorder_level')
+        if (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+        }
+
+        if (!$restaurant) {
+            return response()->json(['message' => 'Restaurant not found'], 404);
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        $items = InventoryItem::where('restaurant_id', $restaurant->id)
+            ->whereColumn('current_stock', '<=', 'minimum_stock')
             ->with('supplier')
             ->orderBy('name')
             ->get();

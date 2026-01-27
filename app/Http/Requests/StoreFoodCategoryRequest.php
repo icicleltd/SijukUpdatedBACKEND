@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 
 class StoreFoodCategoryRequest extends FormRequest
 {
@@ -14,11 +16,26 @@ class StoreFoodCategoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'restaurant_id' => 'required|exists:restaurants,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'image_url' => 'nullable|url',
             'sort_order' => 'nullable|integer|min:0',
-            'is_active' => 'boolean'
+            'is_active' => 'sometimes|boolean',
         ];
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        if ($this->wantsJson() || $this->ajax()) {
+            throw new HttpResponseException(
+                response()->json([
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors()
+                ], 422)
+            );
+        }
+
+        parent::failedValidation($validator);
     }
 }

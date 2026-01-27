@@ -13,8 +13,9 @@ use App\Http\Controllers\Restaurant\POSController;
 use App\Http\Controllers\Restaurant\StaffController;
 use App\Http\Controllers\Restaurant\DashboardController;
 use App\Http\Controllers\Admin\SuperAdminDashboardController;
+use App\Models\Restaurant;
 
-Route::middleware(['auth:sanctum,web'])->group(function () {
+Route::middleware(['web', 'auth:web'])->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
@@ -39,6 +40,9 @@ Route::middleware(['auth:sanctum,web'])->group(function () {
         // Food Categories
         Route::apiResource('categories', FoodCategoryController::class);
         Route::post('categories/reorder', [FoodCategoryController::class, 'reorder']);
+
+        // Suppliers
+        Route::apiResource('suppliers', \App\Http\Controllers\Restaurant\SupplierController::class);
 
         // Food Items
         Route::apiResource('food-items', FoodItemController::class);
@@ -72,5 +76,44 @@ Route::middleware(['auth:sanctum,web'])->group(function () {
 
         // Staff Management
         Route::apiResource('staff', StaffController::class);
+    });
+});
+
+// Public API Routes (No authentication required)
+Route::prefix('public')->group(function () {
+    // Public Food Items
+    Route::get('restaurants/{restaurant}/food-items', [FoodItemController::class, 'index']);
+    Route::get('restaurants/{restaurant}/food-items/{foodItem}', [FoodItemController::class, 'show']);
+
+    // Public Inventory (limited info)
+    Route::get('restaurants/{restaurant}/inventory', function (Request $request, Restaurant $restaurant) {
+        $items = \App\Models\InventoryItem::where('restaurant_id', $restaurant->id)
+            ->where('current_stock', '>', 0)
+            ->select('id', 'name', 'sku', 'unit', 'current_stock')
+            ->orderBy('name')
+            ->paginate(20);
+        return response()->json($items);
+    });
+
+    // Public Bookings (create only)
+    Route::post('restaurants/{restaurant}/bookings', [TableBookingController::class, 'store']);
+    Route::get('restaurants/{restaurant}/bookings/available-slots', function (Request $request, Restaurant $restaurant) {
+        $date = $request->input('date', date('Y-m-d'));
+        $tableId = $request->input('table_id');
+
+        $bookedSlots = \App\Models\TableBooking::where('restaurant_id', $restaurant->id)
+            ->whereDate('booking_date', $date)
+            ->where('status', '!=', 'cancelled')
+            ->when($tableId, fn($q) => $q->where('table_id', $tableId))
+            ->get()
+            ->map(function ($booking) {
+                return [
+                    'table_id' => $booking->table_id,
+                    'time' => \Carbon\Carbon::parse($booking->booking_time)->format('H:i'),
+                    'duration' => $booking->duration ?? 120,
+                ];
+            });
+
+        return response()->json(['booked_slots' => $bookedSlots]);
     });
 });

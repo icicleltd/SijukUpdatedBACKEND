@@ -15,13 +15,13 @@ class StoreBookingRequest extends FormRequest
     {
         return [
             'table_id' => 'required|exists:restaurant_tables,id',
-            'customer_id' => 'nullable|exists:users,id',
             'customer_name' => 'required|string|max:255',
             'customer_phone' => 'required|string|max:20',
             'customer_email' => 'nullable|email',
             'booking_date' => 'required|date|after_or_equal:today',
             'booking_time' => 'required|date_format:H:i',
             'party_size' => 'required|integer|min:1',
+            'duration' => 'nullable|integer|min:30|max:480',
             'special_requests' => 'nullable|string|max:1000',
             'status' => 'nullable|in:pending,confirmed,seated,completed,cancelled,no_show'
         ];

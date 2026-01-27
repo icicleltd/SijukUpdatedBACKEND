@@ -12,7 +12,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // API routes will use web middleware for session-based authentication
+        // This is handled by explicitly adding 'web' middleware to API route groups
+        
+        // Exclude API routes from CSRF verification to prevent session issues
+        $middleware->validateCsrfTokens(except: [
+            'api/*',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

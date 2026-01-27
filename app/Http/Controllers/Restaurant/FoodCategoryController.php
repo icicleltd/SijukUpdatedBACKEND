@@ -3,32 +3,56 @@
 namespace App\Http\Controllers\Restaurant;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreFoodCategoryRequest;
+use App\Http\Requests\UpdateFoodCategoryRequest;
 use App\Models\FoodCategory;
+use App\Models\Restaurant;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class FoodCategoryController extends Controller
 {
     use \App\Traits\ResolvesRestaurant;
 
-    public function index(Request $request, ?\App\Models\Restaurant $restaurant = null)
+    protected function authorizeRestaurantAccess(Restaurant $restaurant): void
+    {
+        $user = auth()->user();
+
+        if ($user->hasRole('super-admin')) {
+            return;
+        }
+
+        if ($user->hasRole('restaurant-owner')) {
+            if ($restaurant->owner_id !== $user->id) {
+                abort(403, 'You do not have access to this restaurant.');
+            }
+            return;
+        }
+
+        abort(403, 'Unauthorized access.');
+    }
+
+    public function index(Request $request, ?Restaurant $restaurant = null)
     {
         if (!$restaurant) {
             $restaurantId = $request->route('restaurant');
-             if ($restaurantId && is_string($restaurantId)) {
-                 $restaurant = \App\Models\Restaurant::find($restaurantId);
-             } elseif ($restaurantId instanceof \App\Models\Restaurant) {
-                 $restaurant = $restaurantId;
-             }
+            if ($restaurantId && is_string($restaurantId)) {
+                $restaurant = Restaurant::find($restaurantId);
+            } elseif ($restaurantId instanceof Restaurant) {
+                $restaurant = $restaurantId;
+            }
         }
 
         if (!$restaurant) {
-             $restaurant = $this->getWebRestaurant();
-             if (!$restaurant) {
-                 return $request->wantsJson() 
-                     ? response()->json(['message' => 'Restaurant not found'], 404)
-                     : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
-             }
+            $restaurant = $this->getWebRestaurant();
+            if (!$restaurant) {
+                return $request->wantsJson()
+                    ? response()->json(['message' => 'Restaurant not found'], 404)
+                    : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+            }
         }
+
+        $this->authorizeRestaurantAccess($restaurant);
 
         $query = FoodCategory::where('restaurant_id', $restaurant->id)
             ->withCount('foodItems');
@@ -50,60 +74,158 @@ class FoodCategoryController extends Controller
         return view('restaurant.categories', compact('restaurant', 'categories'));
     }
 
-    public function store(Request $request)
+    public function store(StoreFoodCategoryRequest $request, Restaurant $restaurant = null)
     {
-        $validated = $request->validate([
-            'restaurant_id' => 'required|exists:restaurants,id',
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'sort_order' => 'nullable|integer',
-            'is_active' => 'boolean'
-        ]);
+        if (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+            if (!$restaurant) {
+                return $request->wantsJson()
+                    ? response()->json(['message' => 'Restaurant not found'], 404)
+                    : back()->with('error', 'Restaurant not found.');
+            }
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        $validated = $request->validated();
+        $validated['restaurant_id'] = $restaurant->id;
+
+        // Handle image upload if provided
+        if ($request->hasFile('image')) {
+            $validated['image'] = $request->file('image')->store('categories', 'public');
+        } elseif ($request->has('image_url')) {
+            $validated['image'] = $validated['image_url'] ?? null;
+        }
 
         $category = FoodCategory::create($validated);
 
-        return response()->json($category, 201);
-    }
-
-    public function show($restaurantId, $id)
-    {
-        $category = FoodCategory::where('restaurant_id', $restaurantId)
-            ->withCount('foodItems')
-            ->findOrFail($id);
-
-        return response()->json($category);
-    }
-
-    public function update(Request $request, $restaurantId, $id)
-    {
-        $category = FoodCategory::where('restaurant_id', $restaurantId)->findOrFail($id);
-
-        $validated = $request->validate([
-            'name' => 'sometimes|required|string|max:255',
-            'description' => 'nullable|string',
-            'sort_order' => 'nullable|integer',
-            'is_active' => 'boolean'
-        ]);
-
-        $category->update($validated);
-
-        return response()->json($category);
-    }
-
-    public function destroy($restaurantId, $id)
-    {
-        $category = FoodCategory::where('restaurant_id', $restaurantId)->findOrFail($id);
-
-        // Check if category has food items
-        if ($category->foodItems()->count() > 0) {
-            return response()->json([
-                'message' => 'Cannot delete category with existing food items'
-            ], 422);
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['message' => 'Category created successfully', 'category' => $category], 201);
         }
 
-        $category->delete();
+        return redirect()->back()->with('success', 'Category created successfully.');
+    }
 
-        return response()->json(null, 204);
+    public function show(Request $request, Restaurant $restaurant = null, FoodCategory $foodCategory = null)
+    {
+        if (!$restaurant && $foodCategory) {
+            $restaurant = $foodCategory->restaurant;
+        } elseif (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+        }
+
+        if (!$restaurant) {
+            return response()->json(['message' => 'Restaurant not found'], 404);
+        }
+
+        if (!$foodCategory && $request->has('id')) {
+            $foodCategory = FoodCategory::where('restaurant_id', $restaurant->id)
+                ->findOrFail($request->id);
+        }
+
+        if (!$foodCategory || $foodCategory->restaurant_id !== $restaurant->id) {
+            return response()->json(['message' => 'Category not found'], 404);
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        return response()->json($foodCategory->loadCount('foodItems'));
+    }
+
+    public function update(UpdateFoodCategoryRequest $request, Restaurant $restaurant = null, FoodCategory $foodCategory = null)
+    {
+        if (!$restaurant && $foodCategory) {
+            $restaurant = $foodCategory->restaurant;
+        } elseif (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+        }
+
+        if (!$restaurant) {
+            return $request->wantsJson()
+                ? response()->json(['message' => 'Restaurant not found'], 404)
+                : back()->with('error', 'Restaurant not found.');
+        }
+
+        if (!$foodCategory && $request->has('id')) {
+            $foodCategory = FoodCategory::where('restaurant_id', $restaurant->id)
+                ->findOrFail($request->id);
+        }
+
+        if (!$foodCategory || $foodCategory->restaurant_id !== $restaurant->id) {
+            return response()->json(['message' => 'Category not found'], 404);
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        $validated = $request->validated();
+
+        // Handle image upload if provided
+        if ($request->hasFile('image')) {
+            // Delete old image if exists
+            if ($foodCategory->image && Storage::disk('public')->exists($foodCategory->image)) {
+                Storage::disk('public')->delete($foodCategory->image);
+            }
+            $validated['image'] = $request->file('image')->store('categories', 'public');
+        } elseif ($request->has('image_url')) {
+            $validated['image'] = $validated['image_url'] ?? $foodCategory->image;
+        }
+
+        $foodCategory->update($validated);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['message' => 'Category updated successfully', 'category' => $foodCategory]);
+        }
+
+        return redirect()->back()->with('success', 'Category updated successfully.');
+    }
+
+    public function destroy(Request $request, Restaurant $restaurant = null, FoodCategory $foodCategory = null)
+    {
+        if (!$restaurant && $foodCategory) {
+            $restaurant = $foodCategory->restaurant;
+        } elseif (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+        }
+
+        if (!$restaurant) {
+            return $request->wantsJson()
+                ? response()->json(['message' => 'Restaurant not found'], 404)
+                : back()->with('error', 'Restaurant not found.');
+        }
+
+        if (!$foodCategory && $request->has('id')) {
+            $foodCategory = FoodCategory::where('restaurant_id', $restaurant->id)
+                ->findOrFail($request->id);
+        }
+
+        if (!$foodCategory || $foodCategory->restaurant_id !== $restaurant->id) {
+            return response()->json(['message' => 'Category not found'], 404);
+        }
+
+        $this->authorizeRestaurantAccess($restaurant);
+
+        // Check if category has food items
+        if ($foodCategory->foodItems()->count() > 0) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'message' => 'Cannot delete category with existing food items'
+                ], 422);
+            }
+            return back()->withErrors(['error' => 'Cannot delete category with existing food items.']);
+        }
+
+        // Delete image if exists
+        if ($foodCategory->image && Storage::disk('public')->exists($foodCategory->image)) {
+            Storage::disk('public')->delete($foodCategory->image);
+        }
+
+        $foodCategory->delete();
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['message' => 'Category deleted successfully'], 200);
+        }
+
+        return redirect()->back()->with('success', 'Category deleted successfully.');
     }
 
     public function reorder(Request $request, $restaurantId)

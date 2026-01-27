@@ -9,15 +9,30 @@ use Illuminate\Http\Request;
 
 class FoodItemController extends Controller
 {
-    public function index(Restaurant $restaurant)
+    use \App\Traits\ResolvesRestaurant;
+
+    public function index(Request $request, Restaurant $restaurant = null)
     {
+        if (!$restaurant) {
+             $restaurant = $this->getWebRestaurant();
+             if (!$restaurant) {
+                 return $request->wantsJson() 
+                     ? response()->json(['message' => 'Restaurant not found'], 404)
+                     : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+             }
+        }
+
         $items = $restaurant->foodItems()
             ->with('category')
             ->when(request('category_id'), fn($q, $cat) => $q->where('category_id', $cat))
             ->when(request('is_available'), fn($q, $avail) => $q->where('is_available', $avail))
             ->paginate(20);
 
-        return response()->json($items);
+        if ($request->wantsJson()) {
+            return response()->json($items);
+        }
+
+        return view('restaurant.food-items', compact('restaurant', 'items'));
     }
 
     public function store(Request $request, Restaurant $restaurant)

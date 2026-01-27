@@ -8,11 +8,29 @@ use Illuminate\Http\Request;
 
 class RestaurantTableController extends Controller
 {
-    public function index(Request $request)
-    {
-        $restaurantId = $request->route('restaurant');
+    use \App\Traits\ResolvesRestaurant;
 
-        $query = RestaurantTable::where('restaurant_id', $restaurantId);
+    public function index(Request $request, ?\App\Models\Restaurant $restaurant = null)
+    {
+        if (!$restaurant) {
+            $restaurantId = $request->route('restaurant');
+             if ($restaurantId && is_string($restaurantId)) {
+                 $restaurant = \App\Models\Restaurant::find($restaurantId);
+             } elseif ($restaurantId instanceof \App\Models\Restaurant) {
+                 $restaurant = $restaurantId;
+             }
+        }
+
+        if (!$restaurant) {
+             $restaurant = $this->getWebRestaurant();
+             if (!$restaurant) {
+                 return $request->wantsJson() 
+                     ? response()->json(['message' => 'Restaurant not found'], 404)
+                     : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+             }
+        }
+
+        $query = RestaurantTable::where('restaurant_id', $restaurant->id);
 
         if ($request->has('status')) {
             $query->where('status', $request->status);
@@ -24,7 +42,11 @@ class RestaurantTableController extends Controller
 
         $tables = $query->orderBy('table_number')->get();
 
-        return response()->json($tables);
+        if ($request->wantsJson()) {
+            return response()->json($tables);
+        }
+
+        return view('restaurant.tables', compact('restaurant', 'tables'));
     }
 
     public function store(Request $request)

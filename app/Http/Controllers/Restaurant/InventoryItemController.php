@@ -9,11 +9,31 @@ use Illuminate\Http\Request;
 
 class InventoryItemController extends Controller
 {
-    public function index(Request $request)
-    {
-        $restaurantId = $request->route('restaurant');
+    use \App\Traits\ResolvesRestaurant;
+    use \Illuminate\Foundation\Validation\ValidatesRequests;
 
-        $query = InventoryItem::where('restaurant_id', $restaurantId)
+    public function index(Request $request, ?\App\Models\Restaurant $restaurant = null)
+    {
+        if (!$restaurant) {
+             // Try to get from route if not injected (e.g. if binding failed or not set)
+             $restaurantId = $request->route('restaurant');
+             if ($restaurantId && is_string($restaurantId)) {
+                 $restaurant = \App\Models\Restaurant::find($restaurantId);
+             } elseif ($restaurantId instanceof \App\Models\Restaurant) {
+                 $restaurant = $restaurantId;
+             }
+        }
+
+        if (!$restaurant) {
+             $restaurant = $this->getWebRestaurant();
+             if (!$restaurant) {
+                 return $request->wantsJson() 
+                     ? response()->json(['message' => 'Restaurant not found'], 404)
+                     : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+             }
+        }
+
+        $query = InventoryItem::where('restaurant_id', $restaurant->id)
             ->with('supplier');
 
         if ($request->has('search')) {
@@ -29,7 +49,11 @@ class InventoryItemController extends Controller
 
         $items = $query->orderBy('name')->paginate($request->get('per_page', 15));
 
-        return response()->json($items);
+        if ($request->wantsJson()) {
+            return response()->json($items);
+        }
+
+        return view('restaurant.inventory', compact('restaurant', 'items'));
     }
 
     public function store(Request $request)

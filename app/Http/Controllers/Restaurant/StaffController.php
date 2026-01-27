@@ -12,15 +12,30 @@ use Illuminate\Support\Str;
 
 class StaffController extends Controller
 {
-    public function index(Restaurant $restaurant)
+    use \App\Traits\ResolvesRestaurant;
+
+    public function index(Request $request, Restaurant $restaurant = null)
     {
+        if (!$restaurant) {
+             $restaurant = $this->getWebRestaurant();
+             if (!$restaurant) {
+                 return $request->wantsJson() 
+                     ? response()->json(['message' => 'Restaurant not found'], 404)
+                     : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+             }
+        }
+
         $staff = $restaurant->staff()
             ->with('user')
             ->when(request('role'), fn($q, $role) => $q->where('role', $role))
             ->when(request('is_active'), fn($q, $active) => $q->where('is_active', $active))
             ->get();
 
-        return response()->json($staff);
+        if ($request->wantsJson()) {
+            return response()->json($staff);
+        }
+
+        return view('restaurant.staff', compact('restaurant', 'staff'));
     }
 
     public function store(Request $request, Restaurant $restaurant)

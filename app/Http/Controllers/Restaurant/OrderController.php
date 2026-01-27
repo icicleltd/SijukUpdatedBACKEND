@@ -10,8 +10,19 @@ use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
-    public function index(Request $request, Restaurant $restaurant)
+    use \App\Traits\ResolvesRestaurant;
+
+    public function index(Request $request, Restaurant $restaurant = null)
     {
+        if (!$restaurant) {
+            $restaurant = $this->getWebRestaurant();
+            if (!$restaurant) {
+                return $request->wantsJson() 
+                    ? response()->json(['message' => 'Restaurant not found'], 404)
+                    : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+            }
+        }
+
         $orders = $restaurant->orders()
             ->with(['items.foodItem', 'table', 'creator', 'server'])
             ->when($request->status, fn($q, $status) => $q->where('status', $status))
@@ -20,7 +31,11 @@ class OrderController extends Controller
             ->latest()
             ->paginate(20);
 
-        return response()->json($orders);
+        if ($request->wantsJson()) {
+            return response()->json($orders);
+        }
+
+        return view('restaurant.orders', compact('restaurant', 'orders'));
     }
 
     public function store(Request $request, Restaurant $restaurant)

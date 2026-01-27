@@ -122,9 +122,15 @@
                                     </span>
                                 </td>
                                 <td style="text-align: right;">
-                                    <button onclick="viewRestaurant({{ $restaurant->id }})" class="btn btn-sm btn-primary">
-                                        Open
-                                    </button>
+                                    @if (auth()->user()->hasRole('super-admin'))
+                                        <a href="{{ route('admin.restaurant.details', $restaurant->id) }}" class="btn btn-sm btn-primary">
+                                            View Details
+                                        </a>
+                                    @else
+                                        <button onclick="viewRestaurant({{ $restaurant->id }})" class="btn btn-sm btn-primary">
+                                            Open
+                                        </button>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

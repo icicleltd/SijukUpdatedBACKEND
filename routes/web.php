@@ -65,6 +65,30 @@ function getUserRestaurant()
     return null;
 }
 
+// Super Admin Restaurant Management Routes
+Route::middleware(['auth', 'role:super-admin'])->prefix('admin/restaurant')->group(function () {
+    Route::get('/{restaurant}/details', [\App\Http\Controllers\Admin\RestaurantDetailsController::class, 'show'])
+        ->name('admin.restaurant.details');
+    
+    Route::get('/{restaurant}/pos', [\App\Http\Controllers\Admin\RestaurantManagementController::class, 'pos'])
+        ->name('admin.restaurant.pos');
+    
+    Route::get('/{restaurant}/orders', [\App\Http\Controllers\Admin\RestaurantManagementController::class, 'orders'])
+        ->name('admin.restaurant.orders');
+    
+    Route::get('/{restaurant}/menu-items', [\App\Http\Controllers\Admin\RestaurantManagementController::class, 'menuItems'])
+        ->name('admin.restaurant.menu-items');
+    
+    Route::get('/{restaurant}/inventory', [\App\Http\Controllers\Admin\RestaurantManagementController::class, 'inventory'])
+        ->name('admin.restaurant.inventory');
+    
+    Route::get('/{restaurant}/bookings', [\App\Http\Controllers\Admin\RestaurantManagementController::class, 'bookings'])
+        ->name('admin.restaurant.bookings');
+    
+    Route::get('/{restaurant}/staff', [\App\Http\Controllers\Admin\RestaurantManagementController::class, 'staff'])
+        ->name('admin.restaurant.staff');
+});
+
 // Restaurant Views (Protected by Tyro auth middleware)
 Route::middleware(['auth'])->prefix('restaurant')->group(function () {
 
@@ -121,8 +145,12 @@ Route::middleware(['auth'])->prefix('restaurant')->group(function () {
         return view('tyro-dashboard::restaurant.index', compact('restaurants'));
     })->middleware('role:super-admin')->name('restaurant.index');
 
-    // Dashboard
+    // Dashboard (Not for super admin)
     Route::get('/dashboard', function () {
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
+        }
+        
         $restaurant = getUserRestaurant();
 
         if (!$restaurant) {
@@ -130,10 +158,14 @@ Route::middleware(['auth'])->prefix('restaurant')->group(function () {
         }
 
         return view('tyro-dashboard::restaurant.dashboard', compact('restaurant'));
-    })->name('restaurant.dashboard');
+    })->middleware('role:restaurant-owner|staff')->name('restaurant.dashboard');
 
-    // POS System
+    // POS System (Not for super admin)
     Route::get('/pos', function () {
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
+        }
+        
         $restaurant = getUserRestaurant();
 
         if (!$restaurant) {
@@ -141,95 +173,63 @@ Route::middleware(['auth'])->prefix('restaurant')->group(function () {
         }
 
         return view('tyro-dashboard::restaurant.pos', compact('restaurant'));
-    })->name('restaurant.pos');
+    })->middleware('role:restaurant-owner|staff')->name('restaurant.pos');
 
-    // Orders
+    // Orders (Not for super admin)
     Route::get('/orders', function () {
-        $restaurant = getUserRestaurant();
-
-        if (!$restaurant) {
-            return redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
         }
+        return app(\App\Http\Controllers\Restaurant\OrderController::class)->index(request());
+    })->middleware('role:restaurant-owner|staff')->name('restaurant.orders');
 
-        return File::exists(resource_path('views/restaurant/orders.blade.php'))
-            ? view('restaurant.orders', compact('restaurant'))
-            : response('Orders view coming soon', 200);
-    })->name('restaurant.orders');
-
-    // Food Items (Owner only)
+    // Food Items (Owner only) & Menu Management (Not for super admin)
     Route::get('/food-items', function () {
-        $restaurant = getUserRestaurant();
-
-        if (!$restaurant) {
-            return redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
         }
+        return app(\App\Http\Controllers\Restaurant\FoodItemController::class)->index(request());
+    })->middleware('role:restaurant-owner')->name('restaurant.food-items');
 
-        return File::exists(resource_path('views/restaurant/food-items.blade.php'))
-            ? view('restaurant.food-items', compact('restaurant'))
-            : response('Food items view coming soon', 200);
-    })->middleware('role:super-admin|restaurant-owner')->name('restaurant.food-items');
+    // Category Routes (Not for super admin)
+    Route::get('/categories', function () {
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
+        }
+        return app(\App\Http\Controllers\Restaurant\FoodCategoryController::class)->index(request());
+    })->middleware('role:restaurant-owner|staff')->name('restaurant.categories');
 
-    // Inventory (Owner only)
+    // Inventory (Owner only, Not for super admin)
     Route::get('/inventory', function () {
-        $restaurant = getUserRestaurant();
-
-        if (!$restaurant) {
-            return redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
         }
+        return app(\App\Http\Controllers\Restaurant\InventoryItemController::class)->index(request());
+    })->middleware('role:restaurant-owner')->name('restaurant.inventory');
 
-        return File::exists(resource_path('views/restaurant/inventory.blade.php'))
-            ? view('restaurant.inventory', compact('restaurant'))
-            : response('Inventory view coming soon', 200);
-    })->middleware('role:super-admin|restaurant-owner')->name('restaurant.inventory');
-
-    // Staff (Owner only)
+    // Staff (Owner only, Not for super admin)
     Route::get('/staff', function () {
-        $restaurant = getUserRestaurant();
-
-        if (!$restaurant) {
-            return redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
         }
+        return app(\App\Http\Controllers\Restaurant\StaffController::class)->index(request());
+    })->middleware('role:restaurant-owner')->name('restaurant.staff');
 
-        return File::exists(resource_path('views/restaurant/staff.blade.php'))
-            ? view('restaurant.staff', compact('restaurant'))
-            : response('Staff view coming soon', 200);
-    })->middleware('role:super-admin|restaurant-owner')->name('restaurant.staff');
-
-    // Tables & Bookings
+    // Tables & Bookings (Not for super admin)
     Route::get('/tables', function () {
-        $restaurant = getUserRestaurant();
-
-        if (!$restaurant) {
-            return redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
         }
-
-        return File::exists(resource_path('views/restaurant/tables.blade.php'))
-            ? view('restaurant.tables', compact('restaurant'))
-            : response('Tables view coming soon', 200);
-    })->name('restaurant.tables');
-
+        return app(\App\Http\Controllers\Restaurant\RestaurantTableController::class)->index(request());
+    })->middleware('role:restaurant-owner|staff')->name('restaurant.tables');
+    
     Route::get('/bookings', function () {
-        $restaurant = getUserRestaurant();
-
-        if (!$restaurant) {
-            return redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+        if (auth()->user()->hasRole('super-admin')) {
+            abort(403, 'Super admin should use admin restaurant management pages.');
         }
-
-        return File::exists(resource_path('views/restaurant/bookings.blade.php'))
-            ? view('restaurant.bookings', compact('restaurant'))
-            : response('Bookings view coming soon', 200);
-    })->name('restaurant.bookings');
+        return app(\App\Http\Controllers\Restaurant\TableBookingController::class)->index(request());
+    })->middleware('role:restaurant-owner|staff')->name('restaurant.bookings');
 });
 
-// Override the main dashboard route for restaurant owners and staff
-Route::get('/dashboard', function () {
-    $user = auth()->user();
-
-    // Redirect restaurant owners and staff to restaurant dashboard
-    if ($user && ($user->hasRole('restaurant-owner') || $user->hasRole('staff'))) {
-        return redirect('/restaurant/dashboard');
-    }
-
-    // For other users, show the default Tyro dashboard
-    return app()->make(\HasinHayder\Tyro\Http\Controllers\DashboardController::class)->index();
-})->middleware(['auth'])->name('tyro-dashboard.index');
+// Note: The /dashboard route is now registered in AppServiceProvider::boot()
+// to ensure it loads AFTER Tyro Dashboard routes and takes precedence

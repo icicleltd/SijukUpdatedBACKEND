@@ -10,12 +10,30 @@ use Carbon\Carbon;
 
 class TableBookingController extends Controller
 {
-    public function index(Request $request)
-    {
-        $restaurantId = $request->route('restaurant');
+    use \App\Traits\ResolvesRestaurant;
 
-        $query = TableBooking::whereHas('table', function ($q) use ($restaurantId) {
-            $q->where('restaurant_id', $restaurantId);
+    public function index(Request $request, ?\App\Models\Restaurant $restaurant = null)
+    {
+        if (!$restaurant) {
+            $restaurantId = $request->route('restaurant');
+             if ($restaurantId && is_string($restaurantId)) {
+                 $restaurant = \App\Models\Restaurant::find($restaurantId);
+             } elseif ($restaurantId instanceof \App\Models\Restaurant) {
+                 $restaurant = $restaurantId;
+             }
+        }
+
+        if (!$restaurant) {
+             $restaurant = $this->getWebRestaurant();
+             if (!$restaurant) {
+                 return $request->wantsJson() 
+                     ? response()->json(['message' => 'Restaurant not found'], 404)
+                     : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+             }
+        }
+
+        $query = TableBooking::whereHas('table', function ($q) use ($restaurant) {
+            $q->where('restaurant_id', $restaurant->id);
         })->with(['table', 'customer']);
 
         if ($request->has('status')) {
@@ -31,7 +49,11 @@ class TableBookingController extends Controller
             ->orderBy('booking_time')
             ->paginate($request->get('per_page', 15));
 
-        return response()->json($bookings);
+        if ($request->wantsJson()) {
+            return response()->json($bookings);
+        }
+
+        return view('restaurant.bookings', compact('restaurant', 'bookings'));
     }
 
     public function store(Request $request)

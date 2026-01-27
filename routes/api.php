@@ -12,11 +12,16 @@ use App\Http\Controllers\Restaurant\OrderController;
 use App\Http\Controllers\Restaurant\POSController;
 use App\Http\Controllers\Restaurant\StaffController;
 use App\Http\Controllers\Restaurant\DashboardController;
+use App\Http\Controllers\Admin\SuperAdminDashboardController;
 
 Route::middleware(['auth:sanctum,web'])->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
+
+    // Super Admin Dashboard
+    Route::get('/admin/dashboard/stats', [SuperAdminDashboardController::class, 'getStats'])
+        ->middleware('role:super-admin');
 
     // Restaurant Management (Super Admin + Owners)
     Route::apiResource('restaurants', RestaurantController::class);

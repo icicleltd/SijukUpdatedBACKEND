@@ -8,11 +8,29 @@ use Illuminate\Http\Request;
 
 class FoodCategoryController extends Controller
 {
-    public function index(Request $request)
-    {
-        $restaurantId = $request->route('restaurant');
+    use \App\Traits\ResolvesRestaurant;
 
-        $query = FoodCategory::where('restaurant_id', $restaurantId)
+    public function index(Request $request, ?\App\Models\Restaurant $restaurant = null)
+    {
+        if (!$restaurant) {
+            $restaurantId = $request->route('restaurant');
+             if ($restaurantId && is_string($restaurantId)) {
+                 $restaurant = \App\Models\Restaurant::find($restaurantId);
+             } elseif ($restaurantId instanceof \App\Models\Restaurant) {
+                 $restaurant = $restaurantId;
+             }
+        }
+
+        if (!$restaurant) {
+             $restaurant = $this->getWebRestaurant();
+             if (!$restaurant) {
+                 return $request->wantsJson() 
+                     ? response()->json(['message' => 'Restaurant not found'], 404)
+                     : redirect('/restaurant/index')->with('error', 'Please select a restaurant first.');
+             }
+        }
+
+        $query = FoodCategory::where('restaurant_id', $restaurant->id)
             ->withCount('foodItems');
 
         if ($request->has('search')) {
@@ -23,9 +41,13 @@ class FoodCategoryController extends Controller
             $query->where('is_active', $request->is_active);
         }
 
-        $categories = $query->orderBy('sort_order')->get();
+        $categories = $query->orderBy('sort_order')->paginate(20);
 
-        return response()->json($categories);
+        if ($request->wantsJson()) {
+            return response()->json($categories);
+        }
+
+        return view('restaurant.categories', compact('restaurant', 'categories'));
     }
 
     public function store(Request $request)

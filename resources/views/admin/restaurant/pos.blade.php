@@ -1,0 +1,428 @@
+@extends('tyro-dashboard::layouts.admin')
+
+@section('title', 'POS System - ' . $restaurant->name)
+
+@section('breadcrumb')
+    <a href="{{ route('tyro-dashboard.index') }}">Dashboard</a>
+    <span class="breadcrumb-separator">/</span>
+    <a href="{{ route('restaurant.index') }}">Restaurants</a>
+    <span class="breadcrumb-separator">/</span>
+    <a href="{{ route('admin.restaurant.details', $restaurant->id) }}">{{ $restaurant->name }}</a>
+    <span class="breadcrumb-separator">/</span>
+    <span>POS System</span>
+@endsection
+
+@section('content')
+    @include('admin.restaurant._restaurant-selector')
+
+    <div class="page-header">
+        <div class="page-header-row">
+            <div>
+                <h1 class="page-title">Point of Sale</h1>
+                <p class="page-description">{{ $restaurant->name }} - {{ now()->format('M d, Y H:i') }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 400px; gap: 1.5rem;">
+        <!-- Menu Section -->
+        <div class="card">
+            <div class="card-header">
+                <div class="search-box" style="flex: 1;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input type="text" id="search-menu" class="form-input" placeholder="Search menu items..."
+                        style="border: none;">
+                </div>
+            </div>
+
+            <div class="card-body">
+                <!-- Categories Tabs -->
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; overflow-x: auto; padding-bottom: 0.5rem;"
+                    id="categories-tabs">
+                    <button class="btn btn-primary btn-sm active-category" data-category="all">All Items</button>
+                    <!-- Categories will be loaded dynamically -->
+                </div>
+
+                <!-- Menu Items Grid -->
+                <div id="menu-items"
+                    style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem;">
+                    <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-secondary);">
+                        Loading menu...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Panel -->
+        <div class="card"
+            style="position: sticky; top: 1rem; height: fit-content; max-height: calc(100vh - 2rem); display: flex; flex-direction: column;">
+            <div class="card-header">
+                <h3 class="card-title">Current Order</h3>
+            </div>
+
+            <div class="card-body" style="flex: 1; overflow-y: auto;">
+                <div class="form-group">
+                    <label class="form-label">Order Type</label>
+                    <select id="order-type" class="form-select">
+                        <option value="dine_in">Dine In</option>
+                        <option value="takeaway">Takeaway</option>
+                        <option value="delivery">Delivery</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="table-section">
+                    <label class="form-label">Table Number</label>
+                    <select id="table-number" class="form-select">
+                        <option value="">Select Table</option>
+                        <!-- Tables will be loaded dynamically -->
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Customer Name (Optional)</label>
+                    <input type="text" id="customer-name" class="form-input" placeholder="Enter customer name">
+                </div>
+
+                <div style="border-top: 1px solid var(--border-color); margin: 1rem 0; padding-top: 1rem;">
+                    <h4 style="font-weight: 600; margin-bottom: 0.75rem;">Order Items</h4>
+                    <div id="order-items" style="display: flex; flex-direction: column; gap: 0.75rem; min-height: 100px;">
+                        <p style="color: var(--text-secondary); text-align: center; padding: 2rem 0;">No items added</p>
+                    </div>
+                </div>
+            </div>
+
+            <div style="border-top: 1px solid var(--border-color); padding: 1rem;">
+                <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>Subtotal:</span>
+                        <span id="subtotal">$0.00</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span>Tax (10%):</span>
+                        <span id="tax">$0.00</span>
+                    </div>
+                    <div
+                        style="display: flex; justify-content: space-between; font-size: 1.125rem; font-weight: 700; padding-top: 0.5rem; border-top: 1px solid var(--border-color);">
+                        <span>Total:</span>
+                        <span id="total">$0.00</span>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem;">
+                    <button onclick="clearOrder()" class="btn btn-secondary" style="flex: 1;">Clear</button>
+                    <button onclick="placeOrder()" class="btn btn-primary" style="flex: 2;">Place Order</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .active-category {
+            background: var(--primary) !important;
+            color: white !important;
+        }
+
+        .menu-item-card {
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: white;
+        }
+
+        .menu-item-card:hover {
+            box-shadow: var(--shadow-md);
+            border-color: var(--primary);
+        }
+
+        .order-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-md);
+        }
+    </style>
+
+    <script>
+        const restaurantId = {{ $restaurant->id }};
+        let currentOrder = [];
+        let menuItems = [];
+        let categories = [];
+        let tables = [];
+
+        // Load initial data
+        async function loadData() {
+            await Promise.all([
+                loadCategories(),
+                loadMenuItems(),
+                loadTables()
+            ]);
+        }
+
+        async function loadCategories() {
+            try {
+                const response = await fetch(`/api/restaurants/${restaurantId}/categories`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    credentials: 'same-origin'
+                });
+                categories = await response.json();
+
+                const container = document.getElementById('categories-tabs');
+                const allButton = container.querySelector('[data-category="all"]');
+                categories.forEach(cat => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn btn-secondary btn-sm';
+                    btn.textContent = cat.name;
+                    btn.dataset.category = cat.id;
+                    btn.onclick = () => filterByCategory(cat.id);
+                    container.appendChild(btn);
+                });
+            } catch (error) {
+                console.error('Error loading categories:', error);
+            }
+        }
+
+        async function loadMenuItems() {
+            try {
+                const response = await fetch(`/api/restaurants/${restaurantId}/food-items?available=1`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    credentials: 'same-origin'
+                });
+                menuItems = await response.json();
+                displayMenuItems(menuItems);
+            } catch (error) {
+                console.error('Error loading menu items:', error);
+            }
+        }
+
+        async function loadTables() {
+            try {
+                const response = await fetch(`/api/restaurants/${restaurantId}/tables?available=1`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    credentials: 'same-origin'
+                });
+                tables = await response.json();
+
+                const select = document.getElementById('table-number');
+                select.innerHTML = '<option value="">Select Table</option>';
+                tables.forEach(table => {
+                    const option = document.createElement('option');
+                    option.value = table.id;
+                    option.textContent = `Table ${table.table_number} (${table.capacity} seats)`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading tables:', error);
+            }
+        }
+
+        function displayMenuItems(items) {
+            const container = document.getElementById('menu-items');
+
+            if (items.length === 0) {
+                container.innerHTML =
+                    '<div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-secondary);">No items found</div>';
+                return;
+            }
+
+            container.innerHTML = items.map(item => `
+                <div class="menu-item-card" onclick="addToOrder(${item.id})">
+                    ${item.image ? `<img src="${item.image}" alt="${item.name}" style="width: 100%; height: 120px; object-fit: cover; border-radius: var(--radius-md); margin-bottom: 0.5rem;">` : ''}
+                    <h4 style="font-weight: 600; font-size: 0.9375rem; margin-bottom: 0.25rem;">${item.name}</h4>
+                    <p style="font-weight: 700; color: var(--primary);">$${parseFloat(item.price).toFixed(2)}</p>
+                </div>
+            `).join('');
+        }
+
+        function filterByCategory(categoryId) {
+            const buttons = document.querySelectorAll('#categories-tabs button');
+            buttons.forEach(btn => {
+                if (btn.dataset.category === categoryId || (categoryId === 'all' && btn.dataset.category === 'all')) {
+                    btn.className = 'btn btn-primary btn-sm active-category';
+                } else {
+                    btn.className = 'btn btn-secondary btn-sm';
+                }
+            });
+
+            if (categoryId === 'all') {
+                displayMenuItems(menuItems);
+            } else {
+                const filtered = menuItems.filter(item => item.category_id === parseInt(categoryId));
+                displayMenuItems(filtered);
+            }
+        }
+
+        function addToOrder(itemId) {
+            const item = menuItems.find(i => i.id === itemId);
+            if (!item) return;
+
+            const existingItem = currentOrder.find(i => i.id === itemId);
+            if (existingItem) {
+                existingItem.quantity++;
+            } else {
+                currentOrder.push({
+                    ...item,
+                    quantity: 1
+                });
+            }
+
+            updateOrderDisplay();
+        }
+
+        function removeFromOrder(itemId) {
+            currentOrder = currentOrder.filter(item => item.id !== itemId);
+            updateOrderDisplay();
+        }
+
+        function updateQuantity(itemId, change) {
+            const item = currentOrder.find(i => i.id === itemId);
+            if (!item) return;
+
+            item.quantity += change;
+            if (item.quantity <= 0) {
+                removeFromOrder(itemId);
+            } else {
+                updateOrderDisplay();
+            }
+        }
+
+        function updateOrderDisplay() {
+            const container = document.getElementById('order-items');
+
+            if (currentOrder.length === 0) {
+                container.innerHTML =
+                    '<p style="color: var(--text-secondary); text-align: center; padding: 2rem 0;">No items added</p>';
+                document.getElementById('subtotal').textContent = '$0.00';
+                document.getElementById('tax').textContent = '$0.00';
+                document.getElementById('total').textContent = '$0.00';
+                return;
+            }
+
+            container.innerHTML = currentOrder.map(item => `
+                <div class="order-item">
+                    <div style="flex: 1;">
+                        <div style="font-weight: 500; font-size: 0.9375rem;">${item.name}</div>
+                        <div style="color: var(--text-secondary); font-size: 0.875rem;">$${parseFloat(item.price).toFixed(2)}</div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <button onclick="updateQuantity(${item.id}, -1)" class="btn btn-sm btn-ghost" style="padding: 0.25rem 0.5rem;">-</button>
+                        <span style="font-weight: 600; min-width: 20px; text-align: center;">${item.quantity}</span>
+                        <button onclick="updateQuantity(${item.id}, 1)" class="btn btn-sm btn-ghost" style="padding: 0.25rem 0.5rem;">+</button>
+                        <button onclick="removeFromOrder(${item.id})" class="btn btn-sm btn-ghost" style="padding: 0.25rem 0.5rem; color: var(--danger);">×</button>
+                    </div>
+                </div>
+            `).join('');
+
+            const subtotal = currentOrder.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const tax = subtotal * 0.1;
+            const total = subtotal + tax;
+
+            document.getElementById('subtotal').textContent = '$' + subtotal.toFixed(2);
+            document.getElementById('tax').textContent = '$' + tax.toFixed(2);
+            document.getElementById('total').textContent = '$' + total.toFixed(2);
+        }
+
+        function clearOrder() {
+            if (currentOrder.length > 0 && !confirm('Are you sure you want to clear the order?')) {
+                return;
+            }
+            currentOrder = [];
+            updateOrderDisplay();
+        }
+
+        async function placeOrder() {
+            if (currentOrder.length === 0) {
+                alert('Please add items to the order');
+                return;
+            }
+
+            const orderType = document.getElementById('order-type').value;
+            const tableId = document.getElementById('table-number').value;
+            const customerName = document.getElementById('customer-name').value;
+
+            if (orderType === 'dine_in' && !tableId) {
+                alert('Please select a table for dine-in orders');
+                return;
+            }
+
+            const orderData = {
+                restaurant_id: restaurantId,
+                order_type: orderType,
+                table_id: tableId || null,
+                customer_name: customerName || null,
+                items: currentOrder.map(item => ({
+                    food_item_id: item.id,
+                    quantity: item.quantity,
+                    unit_price: item.price
+                }))
+            };
+
+            try {
+                const response = await fetch(`/api/restaurants/${restaurantId}/orders`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(orderData)
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    alert('Order placed successfully! Order #' + result.order.order_number);
+                    currentOrder = [];
+                    updateOrderDisplay();
+                    document.getElementById('customer-name').value = '';
+                    if (orderType === 'dine_in') {
+                        await loadTables();
+                    }
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + (error.message || 'Failed to place order'));
+                }
+            } catch (error) {
+                console.error('Error placing order:', error);
+                alert('Error placing order');
+            }
+        }
+
+        // Order type change handler
+        document.getElementById('order-type').addEventListener('change', (e) => {
+            const tableSection = document.getElementById('table-section');
+            tableSection.style.display = e.target.value === 'dine_in' ? 'block' : 'none';
+        });
+
+        // Search functionality
+        document.getElementById('search-menu').addEventListener('input', (e) => {
+            const search = e.target.value.toLowerCase();
+            const filtered = menuItems.filter(item =>
+                item.name.toLowerCase().includes(search) ||
+                (item.description && item.description.toLowerCase().includes(search))
+            );
+            displayMenuItems(filtered);
+        });
+
+        // Initialize
+        loadData();
+    </script>
+@endsection

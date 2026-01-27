@@ -119,7 +119,7 @@ class TableBookingController extends Controller
 
         // Check for conflicting bookings
         $bookingDateTime = Carbon::parse($validated['booking_date'] . ' ' . $validated['booking_time']);
-        $duration = $validated['duration'] ?? 120; // Default 2 hours
+        $duration = (int) ($validated['duration'] ?? 120); // Default 2 hours, ensure integer
         $conflictStart = $bookingDateTime->copy()->subMinutes($duration);
         $conflictEnd = $bookingDateTime->copy()->addMinutes($duration);
 

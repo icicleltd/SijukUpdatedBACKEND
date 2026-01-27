@@ -16,7 +16,15 @@ class POSController extends Controller
             ->active()
             ->with(['foodItems' => fn($q) => $q->available()])
             ->orderBy('sort_order')
-            ->get();
+            ->get()
+            ->map(function ($category) {
+                $category->food_items = $category->foodItems->map(function ($item) {
+                    // Add image_url attribute
+                    $item->image_url = $item->image_url ?? null;
+                    return $item;
+                });
+                return $category;
+            });
 
         return response()->json($categories);
     }

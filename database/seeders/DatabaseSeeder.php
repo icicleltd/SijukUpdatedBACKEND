@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             RestaurantSeeder::class,
             FoodCategorySeeder::class,
             FoodItemSeeder::class,
+            RestaurantTableSeeder::class,
         ]);
     }
 }

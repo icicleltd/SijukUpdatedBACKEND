@@ -238,13 +238,17 @@
                 return;
             }
 
-            container.innerHTML = items.map(item => `
+            const placeholderImage = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop';
+            container.innerHTML = items.map(item => {
+                const imageSrc = item.image || placeholderImage;
+                return `
         <div class="menu-item-card" onclick="addToOrder(${item.id})">
-            ${item.image ? `<img src="${item.image}" alt="${item.name}" style="width: 100%; height: 120px; object-fit: cover; border-radius: var(--radius-md); margin-bottom: 0.5rem;">` : ''}
+            <img src="${imageSrc}" alt="${item.name}" style="width: 100%; height: 120px; object-fit: cover; border-radius: var(--radius-md); margin-bottom: 0.5rem;" onerror="this.onerror=null; this.src='${placeholderImage}';">
             <h4 style="font-weight: 600; font-size: 0.9375rem; margin-bottom: 0.25rem;">${item.name}</h4>
             <p style="font-weight: 700; color: var(--primary);">$${parseFloat(item.price).toFixed(2)}</p>
         </div>
-    `).join('');
+    `;
+            }).join('');
         }
 
         function filterByCategory(categoryId) {

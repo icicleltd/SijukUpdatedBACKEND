@@ -8,6 +8,11 @@ use App\Models\Restaurant;
 Route::get('/', function () {
     $user = auth()->user();
 
+    // Super admin should always go to admin dashboard, not restaurant dashboard
+    if ($user && $user->hasRole('super-admin')) {
+        return redirect('/dashboard');
+    }
+
     // Redirect restaurant owners to their restaurant dashboard
     if ($user && $user->hasRole('restaurant-owner')) {
         return redirect('/restaurant/dashboard');

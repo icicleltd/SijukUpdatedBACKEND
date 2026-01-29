@@ -24,9 +24,9 @@
         </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 400px; gap: 1.5rem;">
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 1.5rem;">
         <!-- Menu Section -->
-        <div class="card">
+        <div class="card" style="min-width: 0;">
             <div class="card-header">
                 <div class="search-box" style="flex: 1;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -48,7 +48,7 @@
 
                 <!-- Menu Items Grid -->
                 <div id="menu-items"
-                    style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;">
+                    style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; min-width: 0;">
                     <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: var(--text-secondary);">
                         Loading menu...</div>
                 </div>
@@ -125,9 +125,9 @@
         }
 
         .menu-item-card {
-            border: 1px solid var(--border-color);
+            border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
             border-radius: var(--radius-lg);
-            padding: 0.75rem;
+            padding: 0.5rem;
             cursor: pointer;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             background: var(--bg-card);
@@ -136,6 +136,7 @@
             height: 100%;
             overflow: hidden;
             position: relative;
+            min-width: 0;
         }
 
         .menu-item-card:hover {
@@ -147,11 +148,13 @@
         .menu-item-image-wrapper {
             position: relative;
             width: 100%;
-            height: 140px;
+            min-width: 0;
+            height: 120px;
             border-radius: var(--radius-md);
             overflow: hidden;
-            margin-bottom: 0.75rem;
+            margin-bottom: 0.5rem;
             background: var(--bg-secondary);
+            flex-shrink: 0;
         }
 
         .menu-item-image {
@@ -242,8 +245,9 @@
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            gap: 0.5rem;
-            margin-bottom: 0.375rem;
+            gap: 0.375rem;
+            margin-bottom: 0.25rem;
+            min-width: 0;
         }
 
         .menu-item-title {
@@ -256,6 +260,7 @@
             -webkit-box-orient: vertical;
             overflow: hidden;
             flex: 1;
+            min-width: 0;
         }
 
         .menu-item-price-inline {
@@ -269,7 +274,7 @@
         .menu-item-description {
             font-size: 0.8125rem;
             color: var(--text-secondary);
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.25rem;
             line-height: 1.4;
             display: -webkit-box;
             -webkit-line-clamp: 2;
@@ -332,14 +337,14 @@
                 }
 
                 const container = document.getElementById('categories-tabs');
-                
+
                 // Get "All Items" button text before clearing
                 const existingAllButton = container.querySelector('[data-category="all"]');
                 const allButtonText = existingAllButton ? existingAllButton.textContent.split(' (')[0] : 'All Items';
-                
+
                 // Clear existing category buttons
                 container.innerHTML = '';
-                
+
                 // Calculate total items count for "All Items"
                 let totalItemsCount = 0;
                 if (categories && categories.length > 0) {
@@ -349,7 +354,7 @@
                         }
                     });
                 }
-                
+
                 // Recreate "All Items" button with count
                 const allBtn = document.createElement('button');
                 allBtn.className = 'btn btn-primary btn-sm active-category';
@@ -360,7 +365,7 @@
 
                 // Add category buttons (deduplicate by ID)
                 const addedIds = new Set();
-                
+
                 if (categories && categories.length > 0) {
                     categories.forEach(cat => {
                         // Skip if we've already added this category
@@ -368,10 +373,10 @@
                             return;
                         }
                         addedIds.add(cat.id);
-                        
+
                         // Get item count for this category
                         const itemCount = cat.food_items && Array.isArray(cat.food_items) ? cat.food_items.length : 0;
-                        
+
                         const btn = document.createElement('button');
                         btn.className = 'btn btn-secondary btn-sm';
                         btn.textContent = `${cat.name} (${itemCount})`;
@@ -491,25 +496,23 @@
                     // If image doesn't start with http, it's a storage path
                     imageSrc = item.image.startsWith('http') ? item.image : `/storage/${item.image}`;
                 }
-                
+
                 // Check if item is already in current order
                 const orderItem = currentOrder.find(i => i.id === item.id);
                 const quantity = orderItem ? orderItem.quantity : 0;
-                
+
                 // Build badges (only vegetarian, vegan, featured - no availability)
                 const badges = [];
                 if (item.is_vegetarian) badges.push('<span class="menu-item-badge badge-vegetarian">🥗</span>');
                 if (item.is_vegan) badges.push('<span class="menu-item-badge badge-vegan">🌱</span>');
                 if (item.is_featured) badges.push('<span class="menu-item-badge badge-featured">⭐</span>');
-                
+
+                const placeholderImage = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&h=300&fit=crop';
+                const displayImageSrc = imageSrc || placeholderImage;
                 return `
                     <div class="menu-item-card" onclick="addToOrder(${item.id})">
                         <div class="menu-item-image-wrapper">
-                            ${imageSrc ? 
-                                `<img src="${imageSrc}" alt="${item.name}" class="menu-item-image" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-                                 <div style="display: none; width: 100%; height: 100%; align-items: center; justify-content: center; color: var(--text-secondary);">No Image</div>` 
-                                : '<div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text-secondary);">No Image</div>'
-                            }
+                            <img src="${displayImageSrc}" alt="${item.name}" class="menu-item-image" onerror="this.onerror=null; this.src='${placeholderImage}';">
                             ${item.preparation_time ? `<div class="menu-item-time-badge">⏱️ ${item.preparation_time} min</div>` : ''}
                             ${item.calories ? `<div class="menu-item-calories">🔥 ${item.calories} cal</div>` : ''}
                             ${quantity > 0 ? `<div class="menu-item-quantity-badge">${quantity}</div>` : ''}
@@ -528,7 +531,7 @@
         function updateCategoryCounts() {
             const container = document.getElementById('categories-tabs');
             if (!container) return;
-            
+
             const buttons = container.querySelectorAll('button');
             buttons.forEach(btn => {
                 const categoryId = btn.dataset.category;
@@ -560,7 +563,7 @@
         function filterByCategory(categoryId) {
             const buttons = document.querySelectorAll('#categories-tabs button');
             const categoryIdStr = String(categoryId);
-            
+
             buttons.forEach(btn => {
                 const btnCategoryId = String(btn.dataset.category);
                 if (btnCategoryId === categoryIdStr) {
@@ -594,7 +597,7 @@
                     displayMenuItems(filtered);
                 }
             }
-            
+
             // Update category counts after filtering
             updateCategoryCounts();
         }

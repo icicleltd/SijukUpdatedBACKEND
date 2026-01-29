@@ -13,6 +13,9 @@ use App\Http\Controllers\Restaurant\POSController;
 use App\Http\Controllers\Restaurant\StaffController;
 use App\Http\Controllers\Restaurant\DashboardController;
 use App\Http\Controllers\Admin\SuperAdminDashboardController;
+use App\Http\Controllers\Api\Public\RestaurantController as PublicRestaurantController;
+use App\Http\Controllers\Api\Public\RestaurantApplicationController as PublicRestaurantApplicationController;
+use App\Http\Controllers\Api\Admin\RestaurantApplicationController as AdminRestaurantApplicationController;
 use App\Models\Restaurant;
 
 Route::middleware(['web', 'auth:web'])->group(function () {
@@ -23,6 +26,14 @@ Route::middleware(['web', 'auth:web'])->group(function () {
     // Super Admin Dashboard
     Route::get('/admin/dashboard/stats', [SuperAdminDashboardController::class, 'getStats'])
         ->middleware('role:super-admin');
+
+    // Restaurant Application Management (Super Admin only)
+    Route::prefix('admin/restaurant-applications')->group(function () {
+        Route::get('/', [AdminRestaurantApplicationController::class, 'index']);
+        Route::get('{restaurantApplication}', [AdminRestaurantApplicationController::class, 'show']);
+        Route::post('{restaurantApplication}/accept', [AdminRestaurantApplicationController::class, 'accept']);
+        Route::post('{restaurantApplication}/reject', [AdminRestaurantApplicationController::class, 'reject']);
+    });
 
     // Restaurant Management (Super Admin + Owners)
     Route::apiResource('restaurants', RestaurantController::class);
@@ -81,6 +92,14 @@ Route::middleware(['web', 'auth:web'])->group(function () {
 
 // Public API Routes (No authentication required)
 Route::prefix('public')->group(function () {
+    // Public Restaurants
+    Route::get('restaurants', [PublicRestaurantController::class, 'index']);
+    Route::get('restaurants/{restaurant}', [PublicRestaurantController::class, 'show']);
+    Route::get('restaurants/{restaurant}/food-categories', [PublicRestaurantController::class, 'foodCategories']);
+
+    // Restaurant Application (Public)
+    Route::post('restaurant-applications', [PublicRestaurantApplicationController::class, 'store']);
+
     // Public Food Items
     Route::get('restaurants/{restaurant}/food-items', [FoodItemController::class, 'index']);
     Route::get('restaurants/{restaurant}/food-items/{foodItem}', [FoodItemController::class, 'show']);
